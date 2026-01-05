@@ -1,0 +1,61 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite" // We use SQLite for easy local dev. Change to "postgresql" for production.
+  url      = "file:./dev.db"
+}
+
+// 1. The Developer's App (e.g., The React App using your SDK)
+model Application {
+  id           String   @id @default(uuid())
+  name         String
+  clientId     String   @unique @default(uuid())
+  clientSecret String?
+  
+  allowedRedirectUris RedirectUri[]
+  allowedOrigins      String
+  
+  // --- NEW FIELDS ---
+  // We store configuration as a JSON string for flexibility
+  // e.g. { "social": ["google", "github"], "color": "#ff0000" }
+  config              String   @default("{}") 
+  allowedScopes String @default("openid,profile,email")
+  
+  createdAt DateTime @default(now())
+}
+
+model RedirectUri {
+  id            String      @id @default(uuid())
+  url           String
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id])
+}
+
+// 2. The End User (The person logging in)
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  
+  // --- NEW ATTRIBUTES ---
+  firstName    String?
+  lastName     String?
+  phone        String?
+  address      String?
+  roles        String   @default("customer") // e.g. "admin,customer"
+  
+  createdAt    DateTime @default(now())
+}
+
+// 3. The Auth Code (Temporary handshake token)
+model AuthCode {
+  code          String   @id @default(uuid()) // The code sent to the URL
+  clientId      String
+  userId        String
+  redirectUri   String   // Must match exactly during exchange
+  codeChallenge String   // PKCE: The hash we verify against
+  expiresAt     DateTime
+  used          Boolean  @default(false)
+}
