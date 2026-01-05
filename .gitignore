@@ -42,3 +42,5 @@ temp/
 # JWT keys (if you add later)
 *.pem
 *.key
+
+./playground
