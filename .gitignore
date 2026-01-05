@@ -43,4 +43,4 @@ temp/
 *.pem
 *.key
 
-./playground
+playground/
