@@ -1,29 +1,38 @@
-import express from 'express';
-import { authenticateJWT } from '../middlewares/auth';
-import * as authController from '../controllers/authController';
-import * as oauthController from '../controllers/oauthController';
-import * as appController from '../controllers/appController';
-import * as userController from '../controllers/userController';
+import express from "express";
+import { authenticateJWT } from "../middlewares/auth";
+import * as authController from "../controllers/authController";
+import * as oauthController from "../controllers/oauthController";
+import * as appController from "../controllers/appController";
+import * as userController from "../controllers/userController";
 
 const router = express.Router();
 
 // --- PUBLIC ROUTES ---
-router.post('/auth/register', authController.register); // Fixed: Changed from registerDeveloper to register
+router.post("/auth/register", authController.register); // Fixed: Changed from registerDeveloper to register
 
 // OAuth Pages & Endpoints (Public)
-router.get('/oauth/authorize', oauthController.authorize);
-router.post('/login', oauthController.login);
-router.post('/signup', oauthController.signup);
-router.post('/oauth/token', oauthController.token);
+router.get("/oauth/authorize", oauthController.authorize);
+router.post("/login", oauthController.login);
+router.post("/signup", oauthController.signup);
+router.post("/oauth/token", oauthController.token);
 
 // --- PROTECTED ROUTES (Dashboard) ---
 // Apps
-router.get('/api/apps', authenticateJWT, appController.getMyApps); // Filtered by Owner
-router.post('/api/apps/register', authenticateJWT, appController.createApp);
-router.put('/api/apps/:clientId', authenticateJWT, appController.updateApp);
+router.get("/api/apps", authenticateJWT, appController.getMyApps); // Filtered by Owner
+router.post("/api/apps/register", authenticateJWT, appController.createApp);
+router.put("/api/apps/:clientId", authenticateJWT, appController.updateApp);
+router.delete("/api/apps/:clientId", authenticateJWT, appController.deleteApp);
 
 // Users
-router.get('/api/users', authenticateJWT, userController.listUsers);
-router.put('/api/users/:id/role', authenticateJWT, userController.updateUserRole);
+router.get(
+  "/api/apps/:clientId/users",
+  authenticateJWT,
+  userController.listAppUsers
+);
+router.put(
+  "/api/users/:id/role",
+  authenticateJWT,
+  userController.updateUserRole
+);
 
 export default router;

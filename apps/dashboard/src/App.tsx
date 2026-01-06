@@ -1,141 +1,44 @@
-// apps/dashboard/src/App.tsx
-import React, { useEffect, useState } from "react";
-import axios from "axios";
+import React, { useState } from "react";
 import { AuthProvider, useAuth } from "./auth-sdk/AuthContext";
-import { AppEditor } from "./components/AppEditor";
-import { UserList } from "./components/UserList";
+import { type Application } from "./types";
+import { Navbar } from "./layouts/Navbar";
+import { Button } from "./components/ui/Button";
+import { ApplicationsListPage } from "./pages/ApplicationsListPage";
+import { ApplicationDetailPage } from "./pages/ApplicationDetailPage";
+import { colors } from "./styles/theme";
 
 // CONFIGURATION
 const authConfig = {
   clientId: "dashboard-client-id",
   authorizationEndpoint: "http://localhost:4000/oauth/authorize",
   tokenEndpoint: "http://localhost:4000/oauth/token",
-  redirectUri: "http://localhost:5000/callback", // Port 5000!
+  redirectUri: "http://localhost:5000/callback",
 };
 
-// --- COMPONENTS ---
+// --- MAIN COMPONENT ---
 
-// 1. The Navbar (Shows who is logged in)
-const Navbar = () => {
-  const { logout } = useAuth();
-  return (
-    <nav
-      style={{
-        padding: "15px",
-        background: "#2c3e50",
-        color: "white",
-        display: "flex",
-        justifyContent: "space-between",
-      }}
-    >
-      <span style={{ fontWeight: "bold" }}>MyAuth Console</span>
-      <button
-        onClick={logout}
-        style={{
-          background: "white",
-          color: "black",
-          border: "none",
-          padding: "5px 10px",
-          cursor: "pointer",
-        }}
-      >
-        Logout
-      </button>
-    </nav>
-  );
-};
-
-// 2. The Applications List (Fetch data from API)
-const DashboardHome = () => {
-  const { token } = useAuth();
-  const [apps, setApps] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [editingApp, setEditingApp] = useState<any>(null);
-
-  // Fetch Apps from Server
-  useEffect(() => {
-    const fetchApps = async () => {
-      try {
-        // We need to create this endpoint in the next step!
-        const res = await axios.get("http://localhost:4000/api/apps", {
-          headers: { Authorization: `Bearer ${token}` }, // Send the token!
-        });
-        setApps(res.data);
-      } catch (err) {
-        console.error("Failed to fetch apps", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (token) fetchApps();
-  }, [token]);
-
-  return (
-    <div>
-      <h2 style={{ color: "#333", marginBottom: "20px" }}>Your Applications</h2>
-
-      {/* If editing, show editor */}
-      {editingApp ? (
-        <AppEditor
-          app={editingApp}
-          onUpdate={() => {
-            setEditingApp(null); /* Reload apps here if needed */
-          }}
-          onCancel={() => setEditingApp(null)}
-        />
-      ) : (
-        // List Apps
-        <div style={{ display: "grid", gap: "20px" }}>
-          {apps.map((app) => (
-            <div
-              key={app.id}
-              style={{
-                border: "1px solid #ddd",
-                padding: "20px",
-                borderRadius: "8px",
-                background: "white",
-              }}
-            >
-              <h3 style={{ color: "#333", marginBottom: "10px" }}>
-                {app.name}
-              </h3>
-              <p style={{ color: "#666", marginBottom: "8px" }}>
-                Client ID: {app.clientId}
-              </p>
-
-              {/* Show current status */}
-              <p style={{ color: "#666", marginBottom: "15px" }}>
-                Google Login:{" "}
-                {app.config?.includes("google") ? "✅ On" : "❌ Off"}
-              </p>
-
-              <button
-                onClick={() => setEditingApp(app)}
-                style={{
-                  padding: "8px 16px",
-                  background: "#007bff",
-                  color: "white",
-                  border: "none",
-                  borderRadius: "4px",
-                }}
-              >
-                Manage Login Flow
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
-
-// 3. The Main Layout
 const Main = () => {
   const { token, login, isLoading } = useAuth();
-  const [activeTab, setActiveTab] = useState<"apps" | "users">("apps"); // <--- Tab State
+  const [selectedApp, setSelectedApp] = useState<Application | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  if (isLoading) return <div>Loading Console...</div>;
+  if (isLoading) {
+    return (
+      <div
+        style={{
+          height: "100vh",
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          background: colors.background,
+          color: colors.textSecondary,
+          fontSize: "1.125rem",
+        }}
+      >
+        Loading Console...
+      </div>
+    );
+  }
 
   if (!token) {
     return (
@@ -146,73 +49,105 @@ const Main = () => {
           justifyContent: "center",
           alignItems: "center",
           flexDirection: "column",
+          background: colors.background,
+          backgroundImage: "radial-gradient(#ccfbf1 1px, transparent 1px)",
+          backgroundSize: "20px 20px",
+          padding: "2rem",
         }}
       >
-        <h1>Developer Portal</h1>
-        <p>Manage your applications and login flows.</p>
-        <button
-          onClick={login}
+        <div
           style={{
-            fontSize: "1.2rem",
-            padding: "10px 20px",
-            cursor: "pointer",
-            background: "#007bff",
-            color: "white",
-            border: "none",
-            borderRadius: "5px",
+            maxWidth: "500px",
+            textAlign: "center",
+            background: colors.surface,
+            padding: "3rem 2.5rem",
+            borderRadius: "1rem",
+            boxShadow:
+              "0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
+            border: `1px solid ${colors.borderLight}`,
           }}
         >
-          Log In to Console
-        </button>
+          <div
+            style={{
+              width: "64px",
+              height: "64px",
+              margin: "0 auto 1.5rem",
+              borderRadius: "1rem",
+              background: `linear-gradient(135deg, ${colors.primary} 0%, ${colors.primaryHover} 100%)`,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontSize: "2rem",
+            }}
+          >
+            🔐
+          </div>
+          <h1
+            style={{
+              margin: "0 0 0.75rem 0",
+              fontSize: "2rem",
+              fontWeight: 700,
+              color: colors.textPrimary,
+              letterSpacing: "-0.02em",
+            }}
+          >
+            Authora Console
+          </h1>
+          <p
+            style={{
+              margin: "0 0 2rem 0",
+              fontSize: "1rem",
+              color: colors.textSecondary,
+              lineHeight: 1.6,
+            }}
+          >
+            Manage your OAuth applications, authentication settings, and user
+            access
+          </p>
+          <Button
+            onClick={login}
+            variant="primary"
+            size="lg"
+            style={{
+              fontSize: "1rem",
+              padding: "0.875rem 2rem",
+              width: "100%",
+            }}
+          >
+            Sign In to Console
+          </Button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div style={{ background: "#f4f6f8", minHeight: "100vh" }}>
+    <div
+      style={{
+        background: colors.background,
+        backgroundImage: "radial-gradient(#ccfbf1 1px, transparent 1px)",
+        backgroundSize: "20px 20px",
+        minHeight: "100vh",
+      }}
+    >
       <Navbar />
 
-      {/* Sub-Navigation Tabs */}
-      <div
-        style={{
-          background: "white",
-          padding: "0 40px",
-          borderBottom: "1px solid #ddd",
-        }}
-      >
-        <button
-          onClick={() => setActiveTab("apps")}
-          style={{
-            padding: "15px 20px",
-            background: "none",
-            border: "none",
-            borderBottom: activeTab === "apps" ? "2px solid #007bff" : "none",
-            cursor: "pointer",
-            fontWeight: activeTab === "apps" ? "bold" : "normal",
-            color: activeTab === "apps" ? "#007bff" : "#666",
+      {selectedApp ? (
+        <ApplicationDetailPage
+          key={refreshKey}
+          app={selectedApp}
+          onBack={() => {
+            setSelectedApp(null);
+            setRefreshKey((k) => k + 1); // Refresh the list when going back
           }}
-        >
-          Applications
-        </button>
-        <button
-          onClick={() => setActiveTab("users")}
-          style={{
-            padding: "15px 20px",
-            background: "none",
-            border: "none",
-            borderBottom: activeTab === "users" ? "2px solid #007bff" : "none",
-            cursor: "pointer",
-            fontWeight: activeTab === "users" ? "bold" : "normal",
-            color: activeTab === "users" ? "#007bff" : "#666",
+          onUpdate={() => {
+            setSelectedApp(null);
+            setRefreshKey((k) => k + 1);
           }}
-        >
-          Users
-        </button>
-      </div>
-
-      <div style={{ padding: "20px 40px" }}>
-        {activeTab === "apps" ? <DashboardHome /> : <UserList />}
-      </div>
+        />
+      ) : (
+        <ApplicationsListPage key={refreshKey} onSelectApp={setSelectedApp} />
+      )}
     </div>
   );
 };
