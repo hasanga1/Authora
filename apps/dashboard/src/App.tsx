@@ -7,7 +7,7 @@ import { UserList } from "./components/UserList";
 
 // CONFIGURATION
 const authConfig = {
-  clientId: "911e3674-b0f7-43bd-8519-f04d744a4e57",
+  clientId: "dashboard-client-id",
   authorizationEndpoint: "http://localhost:4000/oauth/authorize",
   tokenEndpoint: "http://localhost:4000/oauth/token",
   redirectUri: "http://localhost:5000/callback", // Port 5000!

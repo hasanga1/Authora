@@ -3,59 +3,80 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite" // We use SQLite for easy local dev. Change to "postgresql" for production.
-  url      = "file:./dev.db"
+  provider = "postgresql" // Switched to Postgres
+  url      = env("DATABASE_URL")
 }
 
-// 1. The Developer's App (e.g., The React App using your SDK)
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  passwordHash  String
+  
+  // Profile Data
+  firstName     String?
+  lastName      String?
+  phone         String?
+  address       String?
+  roles         String    @default("customer") // "admin,developer,user"
+  
+  isVerified    Boolean   @default(false)
+  
+  // Relations
+  applications  Application[] // Apps this user OWNS (as a developer)
+  authCodes     AuthCode[]    // Logins this user has performed
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("users") // Best practice: lowercase table names
+}
+
 model Application {
   id           String   @id @default(uuid())
+  
+  // Ownership (The fix for your issue)
+  ownerId      String
+  owner        User     @relation(fields: [ownerId], references: [id])
+
   name         String
   clientId     String   @unique @default(uuid())
-  clientSecret String?
+  clientSecret String?  // Null for Public Clients (SPA), Set for Confidential (Backend)
   
+  // Configuration
   allowedRedirectUris RedirectUri[]
-  allowedOrigins      String
+  allowedOrigins      String        // CORS origins
   
-  // --- NEW FIELDS ---
-  // We store configuration as a JSON string for flexibility
-  // e.g. { "social": ["google", "github"], "color": "#ff0000" }
-  config              String   @default("{}") 
-  allowedScopes String @default("openid,profile,email")
+  // JSONB is better for flexible config in Postgres
+  config              String        @default("{}") 
+  allowedScopes       String        @default("openid,profile,email") 
   
-  createdAt DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("applications")
 }
 
 model RedirectUri {
   id            String      @id @default(uuid())
   url           String
   applicationId String
-  application   Application @relation(fields: [applicationId], references: [id])
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@map("redirect_uris")
 }
 
-// 2. The End User (The person logging in)
-model User {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  passwordHash String
-  
-  // --- NEW ATTRIBUTES ---
-  firstName    String?
-  lastName     String?
-  phone        String?
-  address      String?
-  roles        String   @default("customer") // e.g. "admin,customer"
-  
-  createdAt    DateTime @default(now())
-}
-
-// 3. The Auth Code (Temporary handshake token)
 model AuthCode {
-  code          String   @id @default(uuid()) // The code sent to the URL
+  code          String   @unique
   clientId      String
   userId        String
-  redirectUri   String   // Must match exactly during exchange
-  codeChallenge String   // PKCE: The hash we verify against
+  user          User     @relation(fields: [userId], references: [id])
+  
+  redirectUri   String
+  codeChallenge String
   expiresAt     DateTime
   used          Boolean  @default(false)
+  
+  createdAt     DateTime @default(now())
+
+  @@map("auth_codes")
 }
