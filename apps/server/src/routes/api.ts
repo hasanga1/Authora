@@ -13,6 +13,7 @@ router.post('/auth/register', authController.register); // Fixed: Changed from r
 // OAuth Pages & Endpoints (Public)
 router.get('/oauth/authorize', oauthController.authorize);
 router.post('/login', oauthController.login);
+router.post('/signup', oauthController.signup);
 router.post('/oauth/token', oauthController.token);
 
 // --- PROTECTED ROUTES (Dashboard) ---

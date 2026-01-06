@@ -6,7 +6,7 @@ import { generateCodeChallenge } from "../utils/pkce";
 
 const JWT_SECRET = process.env.JWT_SECRET as string;
 
-// 1. GET /oauth/authorize (Render Login Page)
+// --- 1. GET /oauth/authorize (Render Login/Signup Page) ---
 export const authorize = async (req: Request, res: Response) => {
   const { client_id, redirect_uri, response_type, code_challenge, state } =
     req.query;
@@ -26,39 +26,122 @@ export const authorize = async (req: Request, res: Response) => {
   const config = app.config ? JSON.parse(app.config) : {};
   const showGoogle = config.social?.includes("google");
 
-  // RENDER HTML (Same as before)
+  // RENDER HTML WITH TABS
   res.send(`
     <html>
-      <body style="font-family: sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; background: #f4f6f8;">
-        <div style="background: white; border: 1px solid #ddd; padding: 40px; border-radius: 8px; width: 320px;">
-          <h2 style="text-align: center;">${app.name}</h2>
-          ${
-            showGoogle
-              ? `<button style="width: 100%; padding: 10px; margin-bottom: 15px;">Sign in with Google</button>`
-              : ""
-          }
-          <form action="/login" method="POST">
-            <input type="hidden" name="client_id" value="${client_id}" />
-            <input type="hidden" name="redirect_uri" value="${redirect_uri}" />
-            <input type="hidden" name="code_challenge" value="${
-              code_challenge || ""
-            }" />
-            <input type="hidden" name="state" value="${state || ""}" />
-            <div style="margin-bottom: 15px;">
-              <label>Email</label><br/><input type="email" name="email" required style="width: 100%;" />
-            </div>
-            <div style="margin-bottom: 20px;">
-              <label>Password</label><br/><input type="password" name="password" required style="width: 100%;" />
-            </div>
-            <button type="submit" style="width: 100%; padding: 10px; background: #222; color: white; border: none;">Sign In</button>
-          </form>
+      <head>
+        <title>Login to ${app.name}</title>
+        <style>
+          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; background: #f4f6f8; margin: 0; }
+          .card { background: white; border: 1px solid #ddd; padding: 40px; border-radius: 8px; width: 320px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+          h2 { text-align: center; margin-top: 0; color: #333; }
+          input { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+          label { font-size: 0.85rem; font-weight: 600; color: #555; margin-top: 15px; display: block; }
+          button { width: 100%; padding: 10px; margin-top: 20px; background: #222; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+          button:hover { background: #000; }
+          .tabs { display: flex; margin-bottom: 20px; border-bottom: 1px solid #eee; }
+          .tab { flex: 1; text-align: center; padding: 10px; cursor: pointer; color: #666; font-size: 0.9rem; }
+          .tab.active { border-bottom: 2px solid #222; color: #222; font-weight: bold; }
+          .hidden { display: none; }
+          .social { margin-bottom: 20px; }
+          .social-btn { background: white; color: #444; border: 1px solid #ccc; display: flex; align-items: center; justify-content: center; gap: 10px; }
+          .divider { text-align: center; margin-bottom: 15px; color: #888; font-size: 0.8rem; }
+        </style>
+      </head>
+      <body>
+        <div class="card">
+          <h2>${app.name}</h2>
+          
+          <div class="tabs">
+            <div class="tab active" onclick="switchTab('login')">Sign In</div>
+            <div class="tab" onclick="switchTab('signup')">Sign Up</div>
+          </div>
+
+          <div id="login-form">
+            ${
+              showGoogle
+                ? `
+              <div class="social">
+                <button class="social-btn">
+                  <img src="https://authjs.dev/img/providers/google.svg" width="18" />
+                  Sign in with Google
+                </button>
+              </div>
+              <div class="divider">— OR —</div>
+            `
+                : ""
+            }
+
+            <form action="/login" method="POST">
+              <input type="hidden" name="client_id" value="${client_id}" />
+              <input type="hidden" name="redirect_uri" value="${redirect_uri}" />
+              <input type="hidden" name="code_challenge" value="${
+                code_challenge || ""
+              }" />
+              <input type="hidden" name="state" value="${state || ""}" />
+              
+              <label>Email</label>
+              <input type="email" name="email" required />
+              
+              <label>Password</label>
+              <input type="password" name="password" required />
+              
+              <button type="submit">Sign In</button>
+            </form>
+          </div>
+
+          <div id="signup-form" class="hidden">
+            <form action="/signup" method="POST">
+              <input type="hidden" name="client_id" value="${client_id}" />
+              <input type="hidden" name="redirect_uri" value="${redirect_uri}" />
+              <input type="hidden" name="code_challenge" value="${
+                code_challenge || ""
+              }" />
+              <input type="hidden" name="state" value="${state || ""}" />
+              
+              <label>Email</label>
+              <input type="email" name="email" required />
+              
+              <div style="display: flex; gap: 10px;">
+                <div style="flex: 1;">
+                  <label>First Name</label>
+                  <input type="text" name="firstName" required />
+                </div>
+                <div style="flex: 1;">
+                  <label>Last Name</label>
+                  <input type="text" name="lastName" required />
+                </div>
+              </div>
+
+              <label>Password</label>
+              <input type="password" name="password" required />
+              
+              <button type="submit" style="background: #007bff;">Create Account</button>
+            </form>
+          </div>
+
         </div>
+
+        <script>
+          function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab')[tab === 'login' ? 0 : 1].classList.add('active');
+            
+            if (tab === 'login') {
+              document.getElementById('login-form').classList.remove('hidden');
+              document.getElementById('signup-form').classList.add('hidden');
+            } else {
+              document.getElementById('login-form').classList.add('hidden');
+              document.getElementById('signup-form').classList.remove('hidden');
+            }
+          }
+        </script>
       </body>
     </html>
   `);
 };
 
-// 2. POST /login (Process Credentials)
+// --- 2. POST /login (Existing) ---
 export const login = async (req: Request, res: Response) => {
   const { email, password, client_id, redirect_uri, code_challenge, state } =
     req.body;
@@ -66,11 +149,16 @@ export const login = async (req: Request, res: Response) => {
   const user = await prisma.user.findUnique({ where: { email } });
 
   if (!user || user.passwordHash !== password) {
-    return res.send(
-      `<h3>Invalid credentials. <a href="javascript:history.back()">Try again</a></h3>`
-    );
+    return res.send(`
+      <h3 style="color: red; text-align: center; font-family: sans-serif; margin-top: 50px;">
+        Invalid credentials. 
+        <br/><br/>
+        <a href="javascript:history.back()" style="padding: 10px 20px; background: #eee; text-decoration: none; border-radius: 4px; color: black;">Try again</a>
+      </h3>
+    `);
   }
 
+  // Issue Code
   const authCode = crypto.randomBytes(32).toString("hex");
 
   await prisma.authCode.create({
@@ -91,8 +179,71 @@ export const login = async (req: Request, res: Response) => {
   res.redirect(redirectUrl.toString());
 };
 
-// 3. POST /oauth/token (Exchange Code for Token)
+// --- 3. POST /signup (NEW: Handle User Registration) ---
+export const signup = async (req: Request, res: Response) => {
+  const {
+    email,
+    password,
+    firstName,
+    lastName,
+    client_id,
+    redirect_uri,
+    code_challenge,
+    state,
+  } = req.body;
+
+  try {
+    // 1. Check if user exists
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing) {
+      return res.send(
+        `<h3 style="font-family: sans-serif;">Email already exists. <a href="javascript:history.back()">Go back</a></h3>`
+      );
+    }
+
+    // 2. Create User
+    const newUser = await prisma.user.create({
+      data: {
+        email,
+        passwordHash: password, // TODO: Use bcrypt in production
+        firstName,
+        lastName,
+        roles: "customer", // Default role for End Users
+        isVerified: true, // Auto-verify for MVP
+      },
+    });
+
+    // 3. AUTO-LOGIN: Generate Auth Code immediately
+    const authCode = crypto.randomBytes(32).toString("hex");
+
+    await prisma.authCode.create({
+      data: {
+        code: authCode,
+        clientId: client_id,
+        userId: newUser.id,
+        redirectUri: redirect_uri,
+        codeChallenge: code_challenge,
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      },
+    });
+
+    // 4. Redirect to App
+    const redirectUrl = new URL(redirect_uri);
+    redirectUrl.searchParams.append("code", authCode);
+    if (state) redirectUrl.searchParams.append("state", state);
+
+    res.redirect(redirectUrl.toString());
+  } catch (error) {
+    console.error(error);
+    res.status(500).send("Registration failed");
+  }
+};
+
+// --- 4. POST /oauth/token (Existing) ---
 export const token = async (req: Request, res: Response) => {
+  // ... (Keep your existing token logic from the previous step exactly as is)
+  // I am omitting it here to save space, but DO NOT DELETE IT from your file.
+  // Paste the 'token' function from the previous complete code block here.
   const { grant_type, code, redirect_uri, client_id, code_verifier } = req.body;
 
   if (grant_type !== "authorization_code")
