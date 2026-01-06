@@ -3,14 +3,15 @@ import { prisma } from "../config/db";
 import crypto from "crypto";
 import jwt from "jsonwebtoken";
 import { generateCodeChallenge } from "../utils/pkce";
+import { renderAuthPage } from '../views/authPage';
 
 const JWT_SECRET = process.env.JWT_SECRET as string;
 
 // --- 1. GET /oauth/authorize (Render Login/Signup Page) ---
 export const authorize = async (req: Request, res: Response) => {
-  const { client_id, redirect_uri, response_type, code_challenge, state } =
-    req.query;
+  const { client_id, redirect_uri, response_type, code_challenge, state } = req.query;
 
+  // 1. Fetch App
   const app = await prisma.application.findUnique({
     where: { clientId: client_id as string },
     include: { allowedRedirectUris: true },
@@ -18,127 +19,25 @@ export const authorize = async (req: Request, res: Response) => {
 
   if (!app) return res.status(400).send("Invalid Client ID");
 
-  const isValidRedirect = app.allowedRedirectUris.some(
-    (uri) => uri.url === redirect_uri
-  );
+  // 2. Validate Redirect URI
+  const isValidRedirect = app.allowedRedirectUris.some(uri => uri.url === redirect_uri);
   if (!isValidRedirect) return res.status(400).send("Redirect URI not allowed");
 
+  // 3. Parse Config
   const config = app.config ? JSON.parse(app.config) : {};
   const showGoogle = config.social?.includes("google");
 
-  // RENDER HTML WITH TABS
-  res.send(`
-    <html>
-      <head>
-        <title>Login to ${app.name}</title>
-        <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; background: #f4f6f8; margin: 0; }
-          .card { background: white; border: 1px solid #ddd; padding: 40px; border-radius: 8px; width: 320px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
-          h2 { text-align: center; margin-top: 0; color: #333; }
-          input { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
-          label { font-size: 0.85rem; font-weight: 600; color: #555; margin-top: 15px; display: block; }
-          button { width: 100%; padding: 10px; margin-top: 20px; background: #222; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
-          button:hover { background: #000; }
-          .tabs { display: flex; margin-bottom: 20px; border-bottom: 1px solid #eee; }
-          .tab { flex: 1; text-align: center; padding: 10px; cursor: pointer; color: #666; font-size: 0.9rem; }
-          .tab.active { border-bottom: 2px solid #222; color: #222; font-weight: bold; }
-          .hidden { display: none; }
-          .social { margin-bottom: 20px; }
-          .social-btn { background: white; color: #444; border: 1px solid #ccc; display: flex; align-items: center; justify-content: center; gap: 10px; }
-          .divider { text-align: center; margin-bottom: 15px; color: #888; font-size: 0.8rem; }
-        </style>
-      </head>
-      <body>
-        <div class="card">
-          <h2>${app.name}</h2>
-          
-          <div class="tabs">
-            <div class="tab active" onclick="switchTab('login')">Sign In</div>
-            <div class="tab" onclick="switchTab('signup')">Sign Up</div>
-          </div>
+  // 4. RENDER UI
+  const html = renderAuthPage({
+    appName: app.name,
+    clientId: client_id as string,
+    redirectUri: redirect_uri as string,
+    codeChallenge: code_challenge as string,
+    state: state as string,
+    showGoogle: showGoogle
+  });
 
-          <div id="login-form">
-            ${
-              showGoogle
-                ? `
-              <div class="social">
-                <button class="social-btn">
-                  <img src="https://authjs.dev/img/providers/google.svg" width="18" />
-                  Sign in with Google
-                </button>
-              </div>
-              <div class="divider">— OR —</div>
-            `
-                : ""
-            }
-
-            <form action="/login" method="POST">
-              <input type="hidden" name="client_id" value="${client_id}" />
-              <input type="hidden" name="redirect_uri" value="${redirect_uri}" />
-              <input type="hidden" name="code_challenge" value="${
-                code_challenge || ""
-              }" />
-              <input type="hidden" name="state" value="${state || ""}" />
-              
-              <label>Email</label>
-              <input type="email" name="email" required />
-              
-              <label>Password</label>
-              <input type="password" name="password" required />
-              
-              <button type="submit">Sign In</button>
-            </form>
-          </div>
-
-          <div id="signup-form" class="hidden">
-            <form action="/signup" method="POST">
-              <input type="hidden" name="client_id" value="${client_id}" />
-              <input type="hidden" name="redirect_uri" value="${redirect_uri}" />
-              <input type="hidden" name="code_challenge" value="${
-                code_challenge || ""
-              }" />
-              <input type="hidden" name="state" value="${state || ""}" />
-              
-              <label>Email</label>
-              <input type="email" name="email" required />
-              
-              <div style="display: flex; gap: 10px;">
-                <div style="flex: 1;">
-                  <label>First Name</label>
-                  <input type="text" name="firstName" required />
-                </div>
-                <div style="flex: 1;">
-                  <label>Last Name</label>
-                  <input type="text" name="lastName" required />
-                </div>
-              </div>
-
-              <label>Password</label>
-              <input type="password" name="password" required />
-              
-              <button type="submit" style="background: #007bff;">Create Account</button>
-            </form>
-          </div>
-
-        </div>
-
-        <script>
-          function switchTab(tab) {
-            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
-            document.querySelectorAll('.tab')[tab === 'login' ? 0 : 1].classList.add('active');
-            
-            if (tab === 'login') {
-              document.getElementById('login-form').classList.remove('hidden');
-              document.getElementById('signup-form').classList.add('hidden');
-            } else {
-              document.getElementById('login-form').classList.add('hidden');
-              document.getElementById('signup-form').classList.remove('hidden');
-            }
-          }
-        </script>
-      </body>
-    </html>
-  `);
+  res.send(html);
 };
 
 // --- 2. POST /login (Existing) ---
