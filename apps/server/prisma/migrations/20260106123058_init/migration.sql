@@ -1,6 +1,7 @@
 -- CreateTable
 CREATE TABLE "users" (
     "id" TEXT NOT NULL,
+    "applicationId" TEXT NOT NULL,
     "email" TEXT NOT NULL,
     "passwordHash" TEXT NOT NULL,
     "firstName" TEXT,
@@ -18,7 +19,7 @@ CREATE TABLE "users" (
 -- CreateTable
 CREATE TABLE "applications" (
     "id" TEXT NOT NULL,
-    "ownerId" TEXT NOT NULL,
+    "ownerId" TEXT,
     "name" TEXT NOT NULL,
     "clientId" TEXT NOT NULL,
     "clientSecret" TEXT,
@@ -53,7 +54,7 @@ CREATE TABLE "auth_codes" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "users_email_key" ON "users"("email");
+CREATE UNIQUE INDEX "users_email_applicationId_key" ON "users"("email", "applicationId");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "applications_clientId_key" ON "applications"("clientId");
@@ -62,7 +63,10 @@ CREATE UNIQUE INDEX "applications_clientId_key" ON "applications"("clientId");
 CREATE UNIQUE INDEX "auth_codes_code_key" ON "auth_codes"("code");
 
 -- AddForeignKey
-ALTER TABLE "applications" ADD CONSTRAINT "applications_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "users" ADD CONSTRAINT "users_applicationId_fkey" FOREIGN KEY ("applicationId") REFERENCES "applications"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "applications" ADD CONSTRAINT "applications_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "redirect_uris" ADD CONSTRAINT "redirect_uris_applicationId_fkey" FOREIGN KEY ("applicationId") REFERENCES "applications"("id") ON DELETE CASCADE ON UPDATE CASCADE;

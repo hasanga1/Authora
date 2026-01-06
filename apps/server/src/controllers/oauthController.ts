@@ -143,22 +143,31 @@ export const authorize = async (req: Request, res: Response) => {
 
 // --- 2. POST /login (Existing) ---
 export const login = async (req: Request, res: Response) => {
-  const { email, password, client_id, redirect_uri, code_challenge, state } =
-    req.body;
+  const { email, password, client_id, redirect_uri, code_challenge, state } = req.body;
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  // 1. Find the App first (to get its internal ID)
+  const app = await prisma.application.findUnique({
+    where: { clientId: client_id }
+  });
 
+  if (!app) return res.send("<h3>Invalid Client ID</h3>");
+
+  // 2. Find User SCOPED to this App
+  const user = await prisma.user.findUnique({
+    where: {
+      email_applicationId: { // This uses the composite unique key
+        email: email,
+        applicationId: app.id
+      }
+    }
+  });
+
+  // 3. Verify Credentials
   if (!user || user.passwordHash !== password) {
-    return res.send(`
-      <h3 style="color: red; text-align: center; font-family: sans-serif; margin-top: 50px;">
-        Invalid credentials. 
-        <br/><br/>
-        <a href="javascript:history.back()" style="padding: 10px 20px; background: #eee; text-decoration: none; border-radius: 4px; color: black;">Try again</a>
-      </h3>
-    `);
+    return res.send(`<h3>Invalid credentials for ${app.name}</h3>`);
   }
 
-  // Issue Code
+  // 4. Generate Code (Standard Flow)
   const authCode = crypto.randomBytes(32).toString("hex");
 
   await prisma.authCode.create({
@@ -181,39 +190,40 @@ export const login = async (req: Request, res: Response) => {
 
 // --- 3. POST /signup (NEW: Handle User Registration) ---
 export const signup = async (req: Request, res: Response) => {
-  const {
-    email,
-    password,
-    firstName,
-    lastName,
-    client_id,
-    redirect_uri,
-    code_challenge,
-    state,
-  } = req.body;
+  const { email, password, firstName, lastName, client_id, redirect_uri, code_challenge, state } = req.body;
 
   try {
-    // 1. Check if user exists
-    const existing = await prisma.user.findUnique({ where: { email } });
+    // 1. Find App
+    const app = await prisma.application.findUnique({ where: { clientId: client_id } });
+    if (!app) return res.status(400).send("Invalid Client ID");
+
+    // 2. Check for Existing User IN THIS APP ONLY
+    const existing = await prisma.user.findUnique({
+      where: {
+        email_applicationId: {
+          email: email,
+          applicationId: app.id
+        }
+      }
+    });
+
     if (existing) {
-      return res.send(
-        `<h3 style="font-family: sans-serif;">Email already exists. <a href="javascript:history.back()">Go back</a></h3>`
-      );
+       return res.send(`<h3>Email already registered in this application.</h3>`);
     }
 
-    // 2. Create User
+    // 3. Create User LINKED to this App
     const newUser = await prisma.user.create({
       data: {
         email,
-        passwordHash: password, // TODO: Use bcrypt in production
+        passwordHash: password,
         firstName,
         lastName,
-        roles: "customer", // Default role for End Users
-        isVerified: true, // Auto-verify for MVP
-      },
+        roles: "customer",
+        applicationId: app.id // <--- CRITICAL LINK
+      }
     });
 
-    // 3. AUTO-LOGIN: Generate Auth Code immediately
+    // 4. Auto-Login
     const authCode = crypto.randomBytes(32).toString("hex");
 
     await prisma.authCode.create({
@@ -227,12 +237,12 @@ export const signup = async (req: Request, res: Response) => {
       },
     });
 
-    // 4. Redirect to App
     const redirectUrl = new URL(redirect_uri);
     redirectUrl.searchParams.append("code", authCode);
     if (state) redirectUrl.searchParams.append("state", state);
 
     res.redirect(redirectUrl.toString());
+
   } catch (error) {
     console.error(error);
     res.status(500).send("Registration failed");
