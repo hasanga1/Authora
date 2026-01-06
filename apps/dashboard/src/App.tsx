@@ -144,6 +144,9 @@ const Main = () => {
             setSelectedApp(null);
             setRefreshKey((k) => k + 1);
           }}
+          onDelete={() => {
+            setRefreshKey((k) => k + 1); // Refresh the list after deletion
+          }}
         />
       ) : (
         <ApplicationsListPage key={refreshKey} onSelectApp={setSelectedApp} />
