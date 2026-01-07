@@ -2,6 +2,7 @@ import express from "express";
 import { authenticateJWT } from "../middlewares/auth";
 import * as authController from "../controllers/authController";
 import * as oauthController from "../controllers/oauthController";
+import * as dashboardAuthController from "../controllers/dashboardAuthController";
 import * as appController from "../controllers/appController";
 import * as userController from "../controllers/userController";
 
@@ -15,6 +16,11 @@ router.get("/oauth/authorize", oauthController.authorize);
 router.post("/login", oauthController.login);
 router.post("/signup", oauthController.signup);
 router.post("/oauth/token", oauthController.token);
+
+// Dashboard OAuth Callback (Confidential Client)
+router.get("/auth/callback", dashboardAuthController.handleCallback);
+router.get("/auth/session", dashboardAuthController.getCurrentUser);
+router.post("/auth/logout", dashboardAuthController.logout);
 
 // --- PROTECTED ROUTES (Dashboard) ---
 // Apps

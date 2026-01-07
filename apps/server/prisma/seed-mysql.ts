@@ -38,12 +38,12 @@ async function main() {
       {
         id: randomUUID(),
         application_id: dashboardApp.id,
-        uri: "http://localhost:5173/callback",
+        uri: "http://localhost:5000/callback",
       },
       {
         id: randomUUID(),
         application_id: dashboardApp.id,
-        uri: "http://localhost:5173",
+        uri: "http://localhost:5000",
       },
     ],
   });
@@ -54,7 +54,7 @@ async function main() {
       {
         id: randomUUID(),
         application_id: dashboardApp.id,
-        origin: "http://localhost:5173",
+        origin: "http://localhost:5000",
       },
     ],
   });
