@@ -17,6 +17,10 @@ router.post("/login", oauthController.login);
 router.post("/signup", oauthController.signup);
 router.post("/oauth/token", oauthController.token);
 
+// Google OAuth
+router.get("/oauth/google", oauthController.googleLogin);
+router.get("/oauth/google/callback", oauthController.googleCallback);
+
 // Dashboard OAuth Callback (Confidential Client)
 router.get("/auth/callback", dashboardAuthController.handleCallback);
 router.get("/auth/session", dashboardAuthController.getCurrentUser);

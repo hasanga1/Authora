@@ -746,3 +746,161 @@ async function generateTokens(
 
   return response;
 }
+
+// ============================================================================
+// GOOGLE OAUTH FLOW
+// ============================================================================
+
+export async function handleGoogleCallback(params: {
+  code: string;
+  state: string;
+}): Promise<AuthenticationResult> {
+  try {
+    const { code, state } = params;
+
+    // Parse state parameter (contains our OAuth flow params)
+    const stateData = JSON.parse(
+      Buffer.from(state, "base64").toString("utf-8")
+    );
+    const {
+      client_id,
+      redirect_uri,
+      scope,
+      code_challenge,
+      code_challenge_method,
+    } = stateData;
+
+    // Import Google config
+    const { getGoogleUserInfo } = await import("../config/google");
+
+    // Get user info from Google
+    const googleUser = await getGoogleUserInfo(code);
+
+    // Find application
+    const app = await prisma.applications.findUnique({
+      where: { client_id },
+      include: {
+        identity_providers: {
+          include: {
+            identity_provider_types: true,
+          },
+        },
+      },
+    });
+
+    if (!app) {
+      return { success: false, error: "Invalid client_id" };
+    }
+
+    // Check if Google login is enabled for this app
+    const googleProvider = app.identity_providers.find(
+      (idp) => idp.identity_provider_types.code === "google" && idp.is_enabled
+    );
+
+    if (!googleProvider) {
+      return {
+        success: false,
+        error: "Google login is not enabled for this application",
+      };
+    }
+
+    // Find or create user
+    let user = await prisma.users.findFirst({
+      where: {
+        email: googleUser.email,
+        application_id: app.id,
+      },
+      include: {
+        user_federated_identities: true,
+      },
+    });
+
+    if (!user) {
+      // Create new user
+      user = await prisma.users.create({
+        data: {
+          id: crypto.randomUUID(),
+          email: googleUser.email,
+          email_verified: googleUser.verified_email,
+          first_name: googleUser.given_name,
+          last_name: googleUser.family_name,
+          profile_picture_url: googleUser.picture,
+          application_id: app.id,
+          status: "active",
+          password_hash: null, // No password for OAuth users
+        },
+        include: {
+          user_federated_identities: true,
+        },
+      });
+
+      // Create federated identity link
+      await prisma.user_federated_identities.create({
+        data: {
+          id: crypto.randomUUID(),
+          user_id: user.id,
+          identity_provider_id: googleProvider.id,
+          provider_user_id: googleUser.id,
+          provider_username: googleUser.email,
+        },
+      });
+    } else {
+      // Check if federated identity exists
+      const federatedIdentity = user.user_federated_identities.find(
+        (fi) => fi.identity_provider_id === googleProvider.id
+      );
+
+      if (!federatedIdentity) {
+        // Link Google account to existing user
+        await prisma.user_federated_identities.create({
+          data: {
+            id: crypto.randomUUID(),
+            user_id: user.id,
+            identity_provider_id: googleProvider.id,
+            provider_user_id: googleUser.id,
+            provider_username: googleUser.email,
+          },
+        });
+      }
+
+      // Update last login
+      await prisma.users.update({
+        where: { id: user.id },
+        data: {
+          last_login_at: new Date(),
+          // Optionally update profile info
+          profile_picture_url: googleUser.picture || user.profile_picture_url,
+        },
+      });
+    }
+
+    // Generate authorization code (same as normal login)
+    const authCode = generateSecureToken("ac");
+
+    await prisma.authorization_codes.create({
+      data: {
+        id: crypto.randomUUID(),
+        code: hashToken(authCode),
+        application_id: app.id,
+        user_id: user.id,
+        redirect_uri: redirect_uri,
+        scope: scope || "openid profile email",
+        code_challenge: code_challenge,
+        code_challenge_method: code_challenge_method || null,
+        expires_at: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes
+      },
+    });
+
+    // Build redirect URL with code
+    const redirectUrl = new URL(redirect_uri);
+    redirectUrl.searchParams.append("code", authCode);
+    if (stateData.originalState) {
+      redirectUrl.searchParams.append("state", stateData.originalState);
+    }
+
+    return { success: true, redirectUrl: redirectUrl.toString() };
+  } catch (error) {
+    console.error("Google OAuth error:", error);
+    return { success: false, error: "Google authentication failed" };
+  }
+}

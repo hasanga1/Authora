@@ -1,6 +1,7 @@
 import { type Request, type Response } from "express";
 import { renderAuthPage } from "../views/authPage";
 import * as oauthService from "../services/oauthService";
+import { getGoogleAuthUrl, isGoogleConfigured } from "../config/google";
 
 // ============================================================================
 // 1. GET /oauth/authorize
@@ -190,5 +191,82 @@ export const token = async (req: Request, res: Response) => {
       error: "server_error",
       error_description: "Internal server error",
     });
+  }
+};
+
+// ============================================================================
+// 5. GET /oauth/google - Initiate Google OAuth
+// ============================================================================
+
+export const googleLogin = async (req: Request, res: Response) => {
+  try {
+    const {
+      client_id,
+      redirect_uri,
+      scope,
+      code_challenge,
+      code_challenge_method,
+      state: originalState,
+    } = req.query;
+
+    if (!isGoogleConfigured()) {
+      return res
+        .status(503)
+        .send("Google OAuth is not configured on this server");
+    }
+
+    // Encode our OAuth params in state
+    const stateData = {
+      client_id,
+      redirect_uri,
+      scope,
+      code_challenge,
+      code_challenge_method,
+      originalState, // preserve original state if provided
+    };
+
+    const encodedState = Buffer.from(JSON.stringify(stateData)).toString(
+      "base64"
+    );
+
+    // Generate Google OAuth URL
+    const authUrl = getGoogleAuthUrl(encodedState);
+
+    res.redirect(authUrl);
+  } catch (error) {
+    console.error("Google login error:", error);
+    res.status(500).send("Failed to initiate Google login");
+  }
+};
+
+// ============================================================================
+// 6. GET /oauth/google/callback - Handle Google OAuth callback
+// ============================================================================
+
+export const googleCallback = async (req: Request, res: Response) => {
+  try {
+    const { code, state, error } = req.query;
+
+    if (error) {
+      return res.status(400).send(`Google authentication failed: ${error}`);
+    }
+
+    if (!code || !state) {
+      return res.status(400).send("Missing required parameters");
+    }
+
+    const result = await oauthService.handleGoogleCallback({
+      code: code as string,
+      state: state as string,
+    });
+
+    if (!result.success) {
+      return res.status(401).send(`<h3>${result.error}</h3>`);
+    }
+
+    res.redirect(result.redirectUrl!);
+  } catch (error) {
+    console.error("Google callback error:", error);
+    res.status(500).send("Google authentication failed");
   }
 };

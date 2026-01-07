@@ -17,26 +17,25 @@ export const renderAuthPage = ({
   codeChallenge,
   state,
   showGoogle,
-  error
+  error,
 }: AuthPageProps) => {
-  
   // Teal Color Palette
   const colors = {
-    primary: '#0d9488',       // Teal 600
-    primaryHover: '#0f766e',  // Teal 700
-    bg: '#f0fdfa',           // Teal 50 (Very light background)
-    text: '#111827',
-    textMuted: '#6b7280',
-    border: '#d1d5db',
-    errorBg: '#fef2f2',
-    errorText: '#991b1b'
+    primary: "#0d9488", // Teal 600
+    primaryHover: "#0f766e", // Teal 700
+    bg: "#f0fdfa", // Teal 50 (Very light background)
+    text: "#111827",
+    textMuted: "#6b7280",
+    border: "#d1d5db",
+    errorBg: "#fef2f2",
+    errorText: "#991b1b",
   };
 
   const hiddenInputs = `
     <input type="hidden" name="client_id" value="${clientId}" />
     <input type="hidden" name="redirect_uri" value="${redirectUri}" />
-    <input type="hidden" name="code_challenge" value="${codeChallenge || ''}" />
-    <input type="hidden" name="state" value="${state || ''}" />
+    <input type="hidden" name="code_challenge" value="${codeChallenge || ""}" />
+    <input type="hidden" name="state" value="${state || ""}" />
   `;
 
   return `
@@ -255,7 +254,7 @@ export const renderAuthPage = ({
             <p>Secure login via OIDC</p>
           </div>
 
-          ${error ? `<div class="error-box">${error}</div>` : ''}
+          ${error ? `<div class="error-box">${error}</div>` : ""}
 
           <div class="tabs">
             <div id="tab-login" class="tab active" onclick="switchTab('login')">Sign In</div>
@@ -263,13 +262,20 @@ export const renderAuthPage = ({
           </div>
 
           <div id="login-form">
-            ${showGoogle ? `
-              <button class="social-btn">
-                <img src="https://authjs.dev/img/providers/google.svg" width="18" height="18" alt="Google" />
-                Continue with Google
-              </button>
+            ${
+              showGoogle
+                ? `
+              <form action="/oauth/google" method="GET">
+                ${hiddenInputs}
+                <button type="submit" class="social-btn">
+                  <img src="https://authjs.dev/img/providers/google.svg" width="18" height="18" alt="Google" />
+                  Continue with Google
+                </button>
+              </form>
               <div class="divider"><span>OR</span></div>
-            ` : ''}
+            `
+                : ""
+            }
 
             <form action="/login" method="POST">
               ${hiddenInputs}
