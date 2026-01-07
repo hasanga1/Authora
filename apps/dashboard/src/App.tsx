@@ -9,10 +9,10 @@ import { colors } from "./styles/theme";
 
 // CONFIGURATION
 const authConfig = {
-  clientId: "dashboard-client-id",
+  clientId: "iam_dashboard_client",
   authorizationEndpoint: "http://localhost:4000/oauth/authorize",
-  tokenEndpoint: "http://localhost:4000/oauth/token",
-  redirectUri: "http://localhost:5000/callback",
+  backendUrl: "http://localhost:4000", // Backend handles OAuth
+  redirectUri: "http://localhost:4000/auth/callback", // Points to backend
 };
 
 // --- MAIN COMPONENT ---

@@ -1,19 +1,12 @@
-// apps/playground/src/auth-sdk/AuthContext.tsx
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  useRef,
-} from "react";
+// apps/dashboard/src/auth-sdk/AuthContext.tsx
+import React, { createContext, useContext, useEffect, useState } from "react";
 import axios from "axios";
-import { generateCodeChallenge, generateCodeVerifier } from "./pkce";
 
 interface AuthConfig {
   clientId: string;
   authorizationEndpoint: string;
-  tokenEndpoint: string;
-  redirectUri: string;
+  backendUrl: string; // Server that handles OAuth callback
+  redirectUri: string; // Points to backend callback
 }
 
 interface AuthContextType {
@@ -21,7 +14,7 @@ interface AuthContextType {
   login: () => void;
   logout: () => void;
   isLoading: boolean;
-  error: string | null; // Added Error state for debugging
+  error: string | null;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -30,80 +23,43 @@ export const AuthProvider: React.FC<{
   config: AuthConfig;
   children: React.ReactNode;
 }> = ({ config, children }) => {
-  const [token, setToken] = useState<string | null>(() => {
-    // Initialize from localStorage on first render
-    return localStorage.getItem("auth_token");
-  });
+  const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Ref to prevent Strict Mode from firing twice
-  const effectRan = useRef(false);
-
   useEffect(() => {
-    // 1. Prevent double-invocation in React 18 Dev Mode
-    if (effectRan.current === true) return;
+    // Check if user has an active session on the backend
+    checkSession();
+  }, []);
 
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("code");
-
-    if (code) {
-      // Mark as run so we don't run it again
-      effectRan.current = true;
-      handleTokenExchange(code);
-    } else {
-      setIsLoading(false);
-    }
-  }, []); // Run once on mount
-
-  const handleTokenExchange = async (code: string) => {
-    setIsLoading(true);
-    const verifier = sessionStorage.getItem("pkce_verifier");
-
-    if (!verifier) {
-      setError("Security Error: No PKCE verifier found in session.");
-      setIsLoading(false);
-      return;
-    }
-
+  const checkSession = async () => {
     try {
-      console.log("🔵 Exchanging code for token...");
-      const response = await axios.post(config.tokenEndpoint, {
-        grant_type: "authorization_code",
-        code: code,
-        redirect_uri: config.redirectUri,
-        client_id: config.clientId,
-        code_verifier: verifier,
+      const response = await axios.get(`${config.backendUrl}/auth/session`, {
+        withCredentials: true, // Send cookies
       });
 
-      console.log("✅ Token received:", response.data);
-      const accessToken = response.data.access_token;
-      setToken(accessToken);
-
-      // Persist token to localStorage
-      localStorage.setItem("auth_token", accessToken);
-
-      // Clear the code from URL
-      window.history.replaceState({}, document.title, window.location.pathname);
+      if (response.data.authenticated) {
+        console.log("✅ User is authenticated");
+        setToken(response.data.accessToken);
+      }
     } catch (err: any) {
-      console.error("🔴 Login failed:", err.response?.data || err.message);
-      setError(`Login Failed: ${err.response?.data?.error || err.message}`);
+      console.log("ℹ️ No active session");
+      // No session, user needs to login
     } finally {
       setIsLoading(false);
     }
   };
 
-  const login = async () => {
-    const verifier = generateCodeVerifier();
-    const challenge = await generateCodeChallenge(verifier);
-    sessionStorage.setItem("pkce_verifier", verifier);
-
+  const login = () => {
+    // Redirect to OAuth server for login
+    // After login, OAuth server will redirect back to config.redirectUri (backend callback)
+    // Backend will handle token exchange and create session
+    // Then backend redirects here, and we check session
     const params = new URLSearchParams({
       client_id: config.clientId,
       redirect_uri: config.redirectUri,
       response_type: "code",
-      code_challenge: challenge,
-      scope: "openid profile",
+      scope: "openid profile email",
     });
 
     window.location.href = `${
@@ -111,11 +67,20 @@ export const AuthProvider: React.FC<{
     }?${params.toString()}`;
   };
 
-  const logout = () => {
-    setToken(null);
-    localStorage.removeItem("auth_token");
-    sessionStorage.removeItem("pkce_verifier");
-    window.location.href = "/";
+  const logout = async () => {
+    try {
+      await axios.post(
+        `${config.backendUrl}/auth/logout`,
+        {},
+        {
+          withCredentials: true,
+        }
+      );
+      setToken(null);
+      window.location.href = "/";
+    } catch (err) {
+      console.error("Logout error:", err);
+    }
   };
 
   return (
