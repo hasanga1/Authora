@@ -327,3 +327,207 @@ export const deleteApplication = async (req: AuthRequest, res: Response) => {
     });
   }
 };
+
+/**
+ * Update an application
+ * @route PUT /api/organizations/:organizationId/applications/:applicationId
+ * @access Protected (Owner/Admin/Developer only)
+ */
+export const updateApplication = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user?.sub;
+
+    if (!userId) {
+      return res.status(401).json({
+        error: "Unauthorized",
+        message: "User ID not found in token",
+      });
+    }
+
+    const { organizationId, applicationId } = req.params;
+    const { name, description, redirect_uris, allowed_origins, grant_types } =
+      req.body;
+
+    // Validate parameters
+    if (!organizationId) {
+      return res.status(400).json({
+        error: "Bad Request",
+        message: "Organization ID is required",
+      });
+    }
+
+    if (!applicationId) {
+      return res.status(400).json({
+        error: "Bad Request",
+        message: "Application ID is required",
+      });
+    }
+
+    // Validate at least one field is provided
+    if (
+      name === undefined &&
+      description === undefined &&
+      redirect_uris === undefined &&
+      allowed_origins === undefined &&
+      grant_types === undefined
+    ) {
+      return res.status(400).json({
+        error: "Bad Request",
+        message: "At least one field must be provided for update",
+      });
+    }
+
+    // Validate name if provided
+    if (name !== undefined) {
+      if (typeof name !== "string" || name.trim().length === 0) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: "Application name must be a non-empty string",
+        });
+      }
+
+      if (name.length > 255) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: "Application name must not exceed 255 characters",
+        });
+      }
+    }
+
+    // Validate redirect_uris if provided
+    if (redirect_uris !== undefined) {
+      if (!Array.isArray(redirect_uris)) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: "redirect_uris must be an array",
+        });
+      }
+
+      // Validate each redirect URI is a valid URL
+      for (const uri of redirect_uris) {
+        try {
+          new URL(uri);
+        } catch {
+          return res.status(400).json({
+            error: "Bad Request",
+            message: `Invalid redirect URI: ${uri}`,
+          });
+        }
+      }
+    }
+
+    // Validate allowed_origins if provided
+    if (allowed_origins !== undefined) {
+      if (!Array.isArray(allowed_origins)) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: "allowed_origins must be an array",
+        });
+      }
+
+      // Validate each origin is a valid URL origin
+      for (const origin of allowed_origins) {
+        try {
+          const url = new URL(origin);
+          if (url.pathname !== "/" || url.search || url.hash) {
+            return res.status(400).json({
+              error: "Bad Request",
+              message: `Invalid origin (must be protocol + domain only): ${origin}`,
+            });
+          }
+        } catch {
+          return res.status(400).json({
+            error: "Bad Request",
+            message: `Invalid origin format: ${origin}`,
+          });
+        }
+      }
+    }
+
+    // Validate grant_types if provided
+    if (grant_types !== undefined) {
+      if (!Array.isArray(grant_types)) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: "grant_types must be an array",
+        });
+      }
+
+      if (grant_types.length === 0) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: "At least one grant type must be selected",
+        });
+      }
+
+      const validGrantTypes = [
+        "authorization_code",
+        "refresh_token",
+        "client_credentials",
+      ];
+      const invalidGrants = grant_types.filter(
+        (gt: string) => !validGrantTypes.includes(gt)
+      );
+
+      if (invalidGrants.length > 0) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: `Invalid grant types: ${invalidGrants.join(
+            ", "
+          )}. Valid types: ${validGrantTypes.join(", ")}`,
+        });
+      }
+    }
+
+    const updates: any = {};
+    if (name !== undefined) updates.name = name.trim();
+    if (description !== undefined) updates.description = description?.trim();
+    if (redirect_uris !== undefined) updates.redirect_uris = redirect_uris;
+    if (allowed_origins !== undefined)
+      updates.allowed_origins = allowed_origins;
+    if (grant_types !== undefined) updates.grant_types = grant_types;
+
+    const application = await appService.updateApplication(
+      applicationId,
+      organizationId,
+      userId,
+      updates
+    );
+
+    return res.status(200).json({
+      success: true,
+      data: application,
+      message: "Application updated successfully",
+    });
+  } catch (error) {
+    console.error("Error in updateApplication controller:", error);
+
+    if (error instanceof Error) {
+      if (error.message.includes("Unauthorized")) {
+        return res.status(403).json({
+          error: "Forbidden",
+          message: error.message,
+        });
+      }
+
+      if (error.message.includes("not found")) {
+        return res.status(404).json({
+          error: "Not Found",
+          message: error.message,
+        });
+      }
+
+      if (error.message.includes("Invalid grant types")) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: error.message,
+        });
+      }
+    }
+
+    return res.status(500).json({
+      error: "Internal Server Error",
+      message: "Failed to update application",
+    });
+  }
+};

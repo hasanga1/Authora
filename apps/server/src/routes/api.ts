@@ -74,6 +74,11 @@ router.post(
   authenticateJWT,
   appController.createApplication
 );
+router.put(
+  "/api/organizations/:organizationId/applications/:applicationId",
+  authenticateJWT,
+  appController.updateApplication
+);
 router.delete(
   "/api/organizations/:organizationId/applications/:applicationId",
   authenticateJWT,
