@@ -230,16 +230,42 @@ model mfa_methods {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model organizations {
-  id           String         @id @db.Char(36)
-  name         String         @db.VarChar(255)
-  status       String         @default("active") @db.VarChar(20)
-  created_at   DateTime       @default(now()) @db.Timestamp(0)
-  updated_at   DateTime       @default(now()) @db.Timestamp(0)
-  created_by   String?        @db.Char(36)
-  applications applications[]
-  audit_logs   audit_logs[]
-  scopes       scopes[]
-  webhooks     webhooks[]
+  id                    String                  @id @db.Char(36)
+  name                  String                  @db.VarChar(255)
+  status                String                  @default("active") @db.VarChar(20)
+  created_at            DateTime                @default(now()) @db.Timestamp(0)
+  updated_at            DateTime                @default(now()) @db.Timestamp(0)
+  created_by            String?                 @db.Char(36)
+  applications          applications[]
+  audit_logs            audit_logs[]
+  scopes                scopes[]
+  webhooks              webhooks[]
+  organization_members  organization_members[]  @relation("OrganizationToMembers")
+  invited_members       organization_members[]  @relation("InvitedBy")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model organization_members {
+  id                     String                   @id @db.Char(36)
+  organization_id        String                   @db.Char(36)
+  user_id                String                   @db.Char(36)
+  role                   String                   @db.VarChar(50)
+  invited_by             String?                  @db.Char(36)
+  invited_at             DateTime                 @default(now()) @db.Timestamp(0)
+  joined_at              DateTime?                @db.Timestamp(0)
+  status                 String                   @default("active") @db.VarChar(20)
+  created_at             DateTime                 @default(now()) @db.Timestamp(0)
+  updated_at             DateTime                 @default(now()) @db.Timestamp(0)
+  organization           organizations            @relation("OrganizationToMembers", fields: [organization_id], references: [id], onDelete: Cascade, map: "fk_org_member_org")
+  user                   users                    @relation("UserToOrgMembers", fields: [user_id], references: [id], onDelete: Cascade, map: "fk_org_member_user")
+  inviter                organizations?           @relation("InvitedBy", fields: [invited_by], references: [id], onDelete: SetNull, map: "fk_org_member_inviter")
+  invited_members        organization_members[]   @relation("MemberInvitedBy")
+  inviter_member         organization_members?    @relation("MemberInvitedBy", fields: [invited_by], references: [id], onDelete: SetNull, map: "fk_org_member_invited_by")
+
+  @@unique([organization_id, user_id])
+  @@index([organization_id], map: "idx_org_members_org")
+  @@index([user_id], map: "idx_org_members_user")
+  @@index([invited_by], map: "idx_org_members_invited_by")
 }
 
 model password_reset_tokens {
@@ -437,6 +463,7 @@ model users {
   user_federated_identities user_federated_identities[]
   user_roles                user_roles[]
   user_sessions             user_sessions[]
+  organization_members      organization_members[]      @relation("UserToOrgMembers")
   applications              applications                @relation(fields: [application_id], references: [id], onDelete: Cascade, map: "fk_user_app")
 
   @@unique([application_id, email])
