@@ -74,5 +74,10 @@ router.post(
   authenticateJWT,
   appController.createApplication
 );
+router.delete(
+  "/api/organizations/:organizationId/applications/:applicationId",
+  authenticateJWT,
+  appController.deleteApplication
+);
 
 export default router;

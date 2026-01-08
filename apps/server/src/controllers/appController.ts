@@ -201,3 +201,75 @@ export const createApplication = async (req: AuthRequest, res: Response) => {
     });
   }
 };
+
+/**
+ * Delete an application from an organization
+ * @route DELETE /api/organizations/:organizationId/applications/:applicationId
+ * @access Protected (Owner/Admin/Developer only)
+ */
+export const deleteApplication = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user?.sub;
+
+    if (!userId) {
+      return res.status(401).json({
+        error: "Unauthorized",
+        message: "User ID not found in token",
+      });
+    }
+
+    const { organizationId, applicationId } = req.params;
+
+    // Validate parameters
+    if (!organizationId) {
+      return res.status(400).json({
+        error: "Bad Request",
+        message: "Organization ID is required",
+      });
+    }
+
+    if (!applicationId) {
+      return res.status(400).json({
+        error: "Bad Request",
+        message: "Application ID is required",
+      });
+    }
+
+    const result = await appService.deleteApplication(
+      applicationId,
+      organizationId,
+      userId
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: `Application "${result.deletedApplicationName}" deleted successfully`,
+      data: {
+        deletedApplicationId: result.deletedApplicationId,
+      },
+    });
+  } catch (error) {
+    console.error("Error in deleteApplication controller:", error);
+
+    if (error instanceof Error) {
+      if (error.message.includes("Unauthorized")) {
+        return res.status(403).json({
+          error: "Forbidden",
+          message: error.message,
+        });
+      }
+
+      if (error.message.includes("not found")) {
+        return res.status(404).json({
+          error: "Not Found",
+          message: error.message,
+        });
+      }
+    }
+
+    return res.status(500).json({
+      error: "Internal Server Error",
+      message: "Failed to delete application",
+    });
+  }
+};

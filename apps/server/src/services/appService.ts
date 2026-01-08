@@ -202,3 +202,71 @@ export const createApplication = async (
     throw new Error("Failed to create application");
   }
 };
+
+/**
+ * Delete an application from an organization
+ * @param applicationId - ID of the application to delete
+ * @param organizationId - ID of the organization
+ * @param userId - ID of the user requesting deletion
+ * @returns Success message
+ */
+export const deleteApplication = async (
+  applicationId: string,
+  organizationId: string,
+  userId: string
+) => {
+  try {
+    // Verify the user is a member of this organization with sufficient permissions
+    const membership = await prisma.organization_members.findFirst({
+      where: {
+        organization_id: organizationId,
+        user_id: userId,
+        status: "active",
+        role: {
+          in: ["owner", "admin", "developer"],
+        },
+      },
+    });
+
+    if (!membership) {
+      throw new Error(
+        "Unauthorized: Only owners, admins, and developers can delete applications"
+      );
+    }
+
+    // Verify the application exists and belongs to this organization
+    const application = await prisma.applications.findFirst({
+      where: {
+        id: applicationId,
+        organization_id: organizationId,
+      },
+    });
+
+    if (!application) {
+      throw new Error("Application not found in this organization");
+    }
+
+    // Delete the application (cascade will handle related records)
+    await prisma.applications.delete({
+      where: {
+        id: applicationId,
+      },
+    });
+
+    return {
+      success: true,
+      deletedApplicationId: applicationId,
+      deletedApplicationName: application.name,
+    };
+  } catch (error) {
+    console.error("Error deleting application:", error);
+    if (
+      error instanceof Error &&
+      (error.message.includes("Unauthorized") ||
+        error.message.includes("not found"))
+    ) {
+      throw error;
+    }
+    throw new Error("Failed to delete application");
+  }
+};
