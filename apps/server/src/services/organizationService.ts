@@ -113,3 +113,73 @@ export const createOrganization = async (name: string, userId: string) => {
     throw new Error("Failed to create organization");
   }
 };
+
+/**
+ * Update an organization
+ * @param organizationId - ID of the organization to update
+ * @param userId - ID of the user making the update
+ * @param updates - Object containing name and/or status to update
+ * @returns The updated organization
+ */
+export const updateOrganization = async (
+  organizationId: string,
+  userId: string,
+  updates: { name?: string; status?: string }
+) => {
+  try {
+    // Check if user has permission (must be owner or admin)
+    const membership = await prisma.organization_members.findFirst({
+      where: {
+        organization_id: organizationId,
+        user_id: userId,
+        status: "active",
+        role: {
+          in: ["owner", "admin"],
+        },
+      },
+    });
+
+    if (!membership) {
+      throw new Error(
+        "Unauthorized: Only owners and admins can update organizations"
+      );
+    }
+
+    // Prepare update data
+    const updateData: any = {
+      updated_at: new Date(),
+    };
+
+    if (updates.name !== undefined) {
+      updateData.name = updates.name;
+    }
+
+    if (updates.status !== undefined) {
+      updateData.status = updates.status;
+    }
+
+    // Update the organization
+    const organization = await prisma.organizations.update({
+      where: {
+        id: organizationId,
+      },
+      data: updateData,
+    });
+
+    return {
+      ...organization,
+      membership: {
+        role: membership.role,
+        status: membership.status,
+        joined_at: membership.joined_at,
+        invited_at: membership.invited_at,
+      },
+    };
+  } catch (error) {
+    console.error("Error updating organization:", error);
+    if (error instanceof Error && error.message.includes("Unauthorized")) {
+      throw error;
+    }
+    throw new Error("Failed to update organization");
+  }
+};
