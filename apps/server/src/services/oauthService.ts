@@ -771,7 +771,7 @@ async function generateTokens(
 
   // 5. Build response (plaintext - only time client sees them!)
   const response: any = {
-    access_token: newAccessToken, // ⚠️ Return plaintext
+    access_token: accessTokenJwt, // ✅ Return JWT (was: newAccessToken)
     token_type: "Bearer",
     expires_in: 3600,
     scope: scopes.join(" "),

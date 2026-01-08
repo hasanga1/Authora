@@ -1,5 +1,5 @@
 import express from "express";
-import { authenticateJWT } from "../middlewares/auth";
+import { authenticateJWT, authenticateSession } from "../middlewares/auth";
 import * as authController from "../controllers/authController";
 import * as oauthController from "../controllers/oauthController";
 import * as dashboardAuthController from "../controllers/dashboardAuthController";
@@ -29,54 +29,54 @@ router.post("/auth/logout", dashboardAuthController.logout);
 
 // --- PROTECTED ROUTES (Dashboard) ---
 
-// Organizations
+// Organizations (use authenticateSession for dashboard)
 router.get(
   "/api/organizations",
-  authenticateJWT,
+  authenticateSession,
   organizationController.getUserOrganizations
 );
 router.get(
   "/api/organizations/:id",
-  authenticateJWT,
+  authenticateSession,
   organizationController.getOrganizationById
 );
 router.post(
   "/api/organizations",
-  authenticateJWT,
+  authenticateSession,
   organizationController.createOrganization
 );
 router.put(
   "/api/organizations/:id",
-  authenticateJWT,
+  authenticateSession,
   organizationController.updateOrganization
 );
 
-// Applications by Organization
+// Applications by Organization (use authenticateSession for dashboard)
 router.get(
   "/api/organizations/:organizationId/applications",
-  authenticateJWT,
+  authenticateSession,
   appController.getOrganizationApplications
 );
 router.post(
   "/api/organizations/:organizationId/applications",
-  authenticateJWT,
+  authenticateSession,
   appController.createApplication
 );
 router.put(
   "/api/organizations/:organizationId/applications/:applicationId",
-  authenticateJWT,
+  authenticateSession,
   appController.updateApplication
 );
 router.delete(
   "/api/organizations/:organizationId/applications/:applicationId",
-  authenticateJWT,
+  authenticateSession,
   appController.deleteApplication
 );
 
-// Users by Application
+// Users by Application (use authenticateSession for dashboard)
 router.get(
   "/api/organizations/:organizationId/applications/:applicationId/users",
-  authenticateJWT,
+  authenticateSession,
   userController.getApplicationUsers
 );
 
