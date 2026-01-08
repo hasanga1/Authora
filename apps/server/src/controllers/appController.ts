@@ -1,93 +1,60 @@
-import { type Response } from "express";
-import { prisma } from "../config/db";
+import type { Response } from "express";
 import type { AuthRequest } from "../middlewares/auth";
+import * as appService from "../services/appService";
 
-// GET MY APPS (Only show apps owned by logged-in user)
-export const getMyApps = async (req: AuthRequest, res: Response) => {
-  const userId = req.user?.sub;
-
+/**
+ * Get all applications for a specific organization
+ * @route GET /api/organizations/:organizationId/applications
+ * @access Protected (Organization members only)
+ */
+export const getOrganizationApplications = async (
+  req: AuthRequest,
+  res: Response
+) => {
   try {
-    const apps = await prisma.application.findMany({
-      where: { ownerId: userId }, // <--- SECURITY FIX
-      include: { allowedRedirectUris: true },
-    });
-    res.json(apps);
-  } catch (error) {
-    res.status(500).json({ error: "Failed to fetch apps" });
-  }
-};
-// DELETE APP (Only owner can delete)
-export const deleteApp = async (req: AuthRequest, res: Response) => {
-  const userId = req.user?.sub;
-  const { clientId } = req.params;
+    const userId = req.user?.sub;
 
-  try {
-    // Verify ownership before deleting!
-    const app = await prisma.application.findUnique({ where: { clientId } });
-    if (!app || app.ownerId !== userId) {
-      return res.status(403).json({ error: "Forbidden" });
+    if (!userId) {
+      return res.status(401).json({
+        error: "Unauthorized",
+        message: "User ID not found in token",
+      });
     }
 
-    await prisma.application.delete({
-      where: { clientId },
-    });
+    const { organizationId } = req.params;
 
-    res.json({ success: true, message: "Application deleted successfully" });
-  } catch (error) {
-    res.status(500).json({ error: "Failed to delete application" });
-  }
-};
-// CREATE APP (Link to Owner)
-export const createApp = async (req: AuthRequest, res: Response) => {
-  const userId = req.user?.sub;
-  const { name, redirectUris, origin } = req.body;
+    // Validate organization ID
+    if (!organizationId) {
+      return res.status(400).json({
+        error: "Bad Request",
+        message: "Organization ID is required",
+      });
+    }
 
-  try {
-    const newApp = await prisma.application.create({
-      data: {
-        name,
-        ownerId: userId, // <--- SECURITY FIX
-        allowedOrigins: origin,
-        allowedRedirectUris: {
-          create: redirectUris.map((uri: string) => ({ url: uri })),
-        },
-      },
-      include: { allowedRedirectUris: true },
-    });
+    const result = await appService.getOrganizationApplications(
+      organizationId,
+      userId
+    );
 
-    res.json({
+    return res.status(200).json({
       success: true,
-      data: {
-        client_id: newApp.clientId,
-        redirect_uris: newApp.allowedRedirectUris.map((r) => r.url),
-      },
+      data: result.applications,
+      count: result.applications.length,
+      userRole: result.userRole,
     });
   } catch (error) {
-    res.status(500).json({ error: "Failed to create application" });
-  }
-};
+    console.error("Error in getOrganizationApplications controller:", error);
 
-// UPDATE APP (Config & Scopes)
-export const updateApp = async (req: AuthRequest, res: Response) => {
-  const userId = req.user?.sub;
-  const { clientId } = req.params;
-  const { config, allowedScopes } = req.body;
+    if (error instanceof Error && error.message.includes("Unauthorized")) {
+      return res.status(403).json({
+        error: "Forbidden",
+        message: error.message,
+      });
+    }
 
-  try {
-    // Verify ownership before updating!
-    const app = await prisma.application.findUnique({ where: { clientId } });
-    if (!app || app.ownerId !== userId)
-      return res.status(403).json({ error: "Forbidden" });
-
-    const updatedApp = await prisma.application.update({
-      where: { clientId },
-      data: {
-        config: JSON.stringify(config),
-        allowedScopes: allowedScopes,
-      },
+    return res.status(500).json({
+      error: "Internal Server Error",
+      message: "Failed to retrieve applications",
     });
-    res.json(updatedApp);
-  } catch (error) {
-    res.status(500).json({ error: "Failed to update app" });
   }
 };

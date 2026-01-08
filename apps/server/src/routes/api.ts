@@ -28,11 +28,6 @@ router.get("/auth/session", dashboardAuthController.getCurrentUser);
 router.post("/auth/logout", dashboardAuthController.logout);
 
 // --- PROTECTED ROUTES (Dashboard) ---
-// Apps
-router.get("/api/apps", authenticateJWT, appController.getMyApps); // Filtered by Owner
-router.post("/api/apps/register", authenticateJWT, appController.createApp);
-router.put("/api/apps/:clientId", authenticateJWT, appController.updateApp);
-router.delete("/api/apps/:clientId", authenticateJWT, appController.deleteApp);
 
 // Users
 router.get(
@@ -66,6 +61,13 @@ router.put(
   "/api/organizations/:id",
   authenticateJWT,
   organizationController.updateOrganization
+);
+
+// Applications by Organization
+router.get(
+  "/api/organizations/:organizationId/applications",
+  authenticateJWT,
+  appController.getOrganizationApplications
 );
 
 export default router;
