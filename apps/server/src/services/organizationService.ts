@@ -115,6 +115,62 @@ export const createOrganization = async (name: string, userId: string) => {
 };
 
 /**
+ * Get a specific organization by ID
+ * @param organizationId - ID of the organization to retrieve
+ * @param userId - ID of the user requesting the organization
+ * @returns The organization with membership info
+ */
+export const getOrganizationById = async (
+  organizationId: string,
+  userId: string
+) => {
+  try {
+    // Check if user is a member of this organization
+    const membership = await prisma.organization_members.findFirst({
+      where: {
+        organization_id: organizationId,
+        user_id: userId,
+        status: "active",
+      },
+      include: {
+        organization: {
+          select: {
+            id: true,
+            name: true,
+            status: true,
+            created_at: true,
+            updated_at: true,
+            created_by: true,
+          },
+        },
+      },
+    });
+
+    if (!membership) {
+      throw new Error(
+        "Unauthorized: You are not a member of this organization"
+      );
+    }
+
+    return {
+      ...membership.organization,
+      membership: {
+        role: membership.role,
+        status: membership.status,
+        joined_at: membership.joined_at,
+        invited_at: membership.invited_at,
+      },
+    };
+  } catch (error) {
+    console.error("Error fetching organization:", error);
+    if (error instanceof Error && error.message.includes("Unauthorized")) {
+      throw error;
+    }
+    throw new Error("Failed to fetch organization");
+  }
+};
+
+/**
  * Update an organization
  * @param organizationId - ID of the organization to update
  * @param userId - ID of the user making the update

@@ -89,6 +89,58 @@ export const createOrganization = async (req: AuthRequest, res: Response) => {
 };
 
 /**
+ * Get a specific organization by ID
+ * @route GET /api/organizations/:id
+ * @access Protected (Members only)
+ */
+export const getOrganizationById = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user?.sub;
+
+    if (!userId) {
+      return res.status(401).json({
+        error: "Unauthorized",
+        message: "User ID not found in token",
+      });
+    }
+
+    const { id } = req.params;
+
+    // Validate organization ID
+    if (!id) {
+      return res.status(400).json({
+        error: "Bad Request",
+        message: "Organization ID is required",
+      });
+    }
+
+    const organization = await organizationService.getOrganizationById(
+      id,
+      userId
+    );
+
+    return res.status(200).json({
+      success: true,
+      data: organization,
+    });
+  } catch (error) {
+    console.error("Error in getOrganizationById controller:", error);
+
+    if (error instanceof Error && error.message.includes("Unauthorized")) {
+      return res.status(403).json({
+        error: "Forbidden",
+        message: error.message,
+      });
+    }
+
+    return res.status(500).json({
+      error: "Internal Server Error",
+      message: "Failed to retrieve organization",
+    });
+  }
+};
+
+/**
  * Update an organization
  * @route PUT /api/organizations/:id
  * @access Protected (Owner/Admin only)

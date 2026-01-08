@@ -52,6 +52,11 @@ router.get(
   authenticateJWT,
   organizationController.getUserOrganizations
 );
+router.get(
+  "/api/organizations/:id",
+  authenticateJWT,
+  organizationController.getOrganizationById
+);
 router.post(
   "/api/organizations",
   authenticateJWT,
