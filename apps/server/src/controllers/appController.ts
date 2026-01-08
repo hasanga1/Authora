@@ -82,6 +82,8 @@ export const createApplication = async (req: AuthRequest, res: Response) => {
       application_type,
       is_public_client,
       grant_types,
+      redirect_uris,
+      allowed_origins,
     } = req.body;
 
     // Validate organization ID
@@ -164,6 +166,56 @@ export const createApplication = async (req: AuthRequest, res: Response) => {
       }
     }
 
+    // Validate redirect_uris if provided
+    if (redirect_uris !== undefined) {
+      if (!Array.isArray(redirect_uris)) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: "redirect_uris must be an array",
+        });
+      }
+
+      // Validate each redirect URI is a valid URL
+      for (const uri of redirect_uris) {
+        try {
+          new URL(uri);
+        } catch {
+          return res.status(400).json({
+            error: "Bad Request",
+            message: `Invalid redirect URI: ${uri}`,
+          });
+        }
+      }
+    }
+
+    // Validate allowed_origins if provided
+    if (allowed_origins !== undefined) {
+      if (!Array.isArray(allowed_origins)) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: "allowed_origins must be an array",
+        });
+      }
+
+      // Validate each origin is a valid URL origin
+      for (const origin of allowed_origins) {
+        try {
+          const url = new URL(origin);
+          if (url.pathname !== "/" || url.search || url.hash) {
+            return res.status(400).json({
+              error: "Bad Request",
+              message: `Invalid origin (must be protocol + domain only): ${origin}`,
+            });
+          }
+        } catch {
+          return res.status(400).json({
+            error: "Bad Request",
+            message: `Invalid origin format: ${origin}`,
+          });
+        }
+      }
+    }
+
     const application = await appService.createApplication(
       organizationId,
       userId,
@@ -173,6 +225,8 @@ export const createApplication = async (req: AuthRequest, res: Response) => {
         application_type,
         is_public_client,
         grant_types,
+        redirect_uris,
+        allowed_origins,
       }
     );
 

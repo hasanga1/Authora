@@ -87,6 +87,8 @@ export const createApplication = async (
     application_type?: string;
     is_public_client?: boolean;
     grant_types?: string[];
+    redirect_uris?: string[];
+    allowed_origins?: string[];
   }
 ) => {
   try {
@@ -183,12 +185,53 @@ export const createApplication = async (
         )
       );
 
-      return { application, grantTypes: grantTypeEntries };
+      // Create redirect URI entries if provided
+      let redirectUriEntries: any[] = [];
+      if (data.redirect_uris && data.redirect_uris.length > 0) {
+        redirectUriEntries = await Promise.all(
+          data.redirect_uris.map((uri) =>
+            tx.application_redirect_uris.create({
+              data: {
+                id: randomUUID(),
+                application_id: applicationId,
+                uri: uri,
+                created_at: now,
+              },
+            })
+          )
+        );
+      }
+
+      // Create origin entries if provided
+      let originEntries: any[] = [];
+      if (data.allowed_origins && data.allowed_origins.length > 0) {
+        originEntries = await Promise.all(
+          data.allowed_origins.map((origin) =>
+            tx.application_origins.create({
+              data: {
+                id: randomUUID(),
+                application_id: applicationId,
+                origin: origin,
+                created_at: now,
+              },
+            })
+          )
+        );
+      }
+
+      return {
+        application,
+        grantTypes: grantTypeEntries,
+        redirectUris: redirectUriEntries,
+        origins: originEntries,
+      };
     });
 
     return {
       ...result.application,
       grant_types: result.grantTypes.map((gt) => gt.grant_type),
+      redirect_uris: result.redirectUris.map((ru) => ru.uri),
+      allowed_origins: result.origins.map((o) => o.origin),
     };
   } catch (error) {
     console.error("Error creating application:", error);
