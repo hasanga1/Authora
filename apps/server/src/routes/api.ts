@@ -52,5 +52,10 @@ router.get(
   authenticateJWT,
   organizationController.getUserOrganizations
 );
+router.post(
+  "/api/organizations",
+  authenticateJWT,
+  organizationController.createOrganization
+);
 
 export default router;
