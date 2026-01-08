@@ -17,6 +17,60 @@ import type {
 
 const JWT_SECRET = process.env.JWT_SECRET as string;
 
+async function validateOAuthRequest(params: {
+  app: any;
+  redirect_uri: string;
+  code_challenge?: string;
+  code_challenge_method?: string;
+  requiredGrantType?: string;
+}): Promise<{ valid: boolean; error?: string }> {
+  const {
+    app,
+    redirect_uri,
+    code_challenge,
+    code_challenge_method,
+    requiredGrantType = "authorization_code",
+  } = params;
+
+  // 1. Validate redirect_uri
+  const isValidRedirect = app.application_redirect_uris.some(
+    (uri: any) => uri.uri === redirect_uri
+  );
+  if (!isValidRedirect) {
+    return { valid: false, error: "Invalid redirect_uri" };
+  }
+
+  // 2. Validate grant type
+  const allowedGrantTypes = app.application_grant_types.map(
+    (gt: any) => gt.grant_type
+  );
+  if (!allowedGrantTypes.includes(requiredGrantType)) {
+    return {
+      valid: false,
+      error: `${requiredGrantType} grant not allowed for this application`,
+    };
+  }
+
+  // 3. Validate PKCE for public clients (SPAs, mobile apps)
+  if (app.is_public_client) {
+    if (!code_challenge) {
+      return {
+        valid: false,
+        error: "code_challenge required for public clients",
+      };
+    }
+    if (
+      code_challenge_method &&
+      code_challenge_method !== "S256" &&
+      code_challenge_method !== "plain"
+    ) {
+      return { valid: false, error: "Invalid code_challenge_method" };
+    }
+  }
+
+  return { valid: true };
+}
+
 // ============================================================================
 // AUTHORIZATION FLOW
 // ============================================================================
@@ -59,32 +113,19 @@ export async function validateAuthorizationRequest(
     return { valid: false, error: "Invalid client_id" };
   }
 
-  // 3. Validate redirect_uri
-  const isValidRedirect = app.application_redirect_uris.some(
-    (uri) => uri.uri === redirect_uri
-  );
-  if (!isValidRedirect) {
-    return { valid: false, error: "Invalid redirect_uri" };
+  // 3. Validate OAuth requirements (redirect_uri, grant types, PKCE)
+  const validation = await validateOAuthRequest({
+    app,
+    redirect_uri: redirect_uri as string,
+    code_challenge: code_challenge as string,
+    code_challenge_method: code_challenge_method as string,
+  });
+
+  if (!validation.valid) {
+    return { valid: false, error: validation.error };
   }
 
-  // 4. Validate PKCE for public clients (SPAs, mobile apps)
-  if (app.is_public_client) {
-    if (!code_challenge) {
-      return {
-        valid: false,
-        error: "code_challenge required for public clients",
-      };
-    }
-    if (
-      code_challenge_method &&
-      code_challenge_method !== "S256" &&
-      code_challenge_method !== "plain"
-    ) {
-      return { valid: false, error: "Invalid code_challenge_method" };
-    }
-  }
-
-  // 5. Parse requested scopes (default to openid if not specified)
+  // 4. Parse requested scopes (default to openid if not specified)
   const requestedScopes = scope
     ? (scope as string).split(" ")
     : ["openid", "profile", "email"];
@@ -776,7 +817,7 @@ export async function handleGoogleCallback(params: {
     // Get user info from Google
     const googleUser = await getGoogleUserInfo(code);
 
-    // Find application
+    // Find application with grant types and redirect URIs
     const app = await prisma.applications.findUnique({
       where: { client_id },
       include: {
@@ -785,11 +826,25 @@ export async function handleGoogleCallback(params: {
             identity_provider_types: true,
           },
         },
+        application_grant_types: true,
+        application_redirect_uris: true,
       },
     });
 
     if (!app) {
       return { success: false, error: "Invalid client_id" };
+    }
+
+    // Validate OAuth requirements (redirect_uri, grant types, PKCE)
+    const validation = await validateOAuthRequest({
+      app,
+      redirect_uri,
+      code_challenge,
+      code_challenge_method,
+    });
+
+    if (!validation.valid) {
+      return { success: false, error: validation.error };
     }
 
     // Check if Google login is enabled for this app
