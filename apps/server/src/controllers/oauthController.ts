@@ -183,7 +183,7 @@ export const token = async (req: Request, res: Response) => {
       });
     }
 
-    console.log("✅ Token exchange successful");
+    console.log("✅ Token exchange successful", result.tokens);
     res.json(result.tokens);
   } catch (error) {
     console.error("🔴 Token error:", error);

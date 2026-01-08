@@ -76,7 +76,13 @@ export const createApplication = async (req: AuthRequest, res: Response) => {
     }
 
     const { organizationId } = req.params;
-    const { name, description, application_type, is_public_client } = req.body;
+    const {
+      name,
+      description,
+      application_type,
+      is_public_client,
+      grant_types,
+    } = req.body;
 
     // Validate organization ID
     if (!organizationId) {
@@ -123,6 +129,41 @@ export const createApplication = async (req: AuthRequest, res: Response) => {
       });
     }
 
+    // Validate grant_types if provided
+    if (grant_types !== undefined) {
+      if (!Array.isArray(grant_types)) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: "grant_types must be an array",
+        });
+      }
+
+      if (grant_types.length === 0) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: "At least one grant type must be selected",
+        });
+      }
+
+      const validGrantTypes = [
+        "authorization_code",
+        "refresh_token",
+        "client_credentials",
+      ];
+      const invalidGrants = grant_types.filter(
+        (gt: string) => !validGrantTypes.includes(gt)
+      );
+
+      if (invalidGrants.length > 0) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: `Invalid grant types: ${invalidGrants.join(
+            ", "
+          )}. Valid types: ${validGrantTypes.join(", ")}`,
+        });
+      }
+    }
+
     const application = await appService.createApplication(
       organizationId,
       userId,
@@ -131,6 +172,7 @@ export const createApplication = async (req: AuthRequest, res: Response) => {
         description: description?.trim(),
         application_type,
         is_public_client,
+        grant_types,
       }
     );
 
@@ -142,7 +184,11 @@ export const createApplication = async (req: AuthRequest, res: Response) => {
   } catch (error) {
     console.error("Error in createApplication controller:", error);
 
-    if (error instanceof Error && error.message.includes("Unauthorized")) {
+    if (
+      error instanceof Error &&
+      (error.message.includes("Unauthorized") ||
+        error.message.includes("Invalid grant types"))
+    ) {
       return res.status(403).json({
         error: "Forbidden",
         message: error.message,

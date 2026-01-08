@@ -2,6 +2,14 @@ import { prisma } from "../config/db";
 import { randomUUID } from "crypto";
 import crypto from "crypto";
 
+// Default grant types available for each application type
+const DEFAULT_GRANT_TYPES = {
+  web: ["authorization_code", "refresh_token"],
+  spa: ["authorization_code", "refresh_token"],
+  native: ["authorization_code", "refresh_token"],
+  m2m: ["client_credentials"],
+};
+
 /**
  * Get all applications for a specific organization
  * @param organizationId - ID of the organization
@@ -78,6 +86,7 @@ export const createApplication = async (
     description?: string;
     application_type?: string;
     is_public_client?: boolean;
+    grant_types?: string[];
   }
 ) => {
   try {
@@ -105,41 +114,89 @@ export const createApplication = async (
       ? null
       : `secret_${crypto.randomBytes(32).toString("hex")}`;
     const now = new Date();
+    const appType = (data.application_type ||
+      "web") as keyof typeof DEFAULT_GRANT_TYPES;
 
-    // Create the application
-    const application = await prisma.applications.create({
-      data: {
-        id: applicationId,
-        organization_id: organizationId,
-        name: data.name,
-        description: data.description,
-        client_id: clientId,
-        client_secret: clientSecret,
-        application_type: data.application_type || "web",
-        is_public_client: data.is_public_client || false,
-        status: "active",
-        created_at: now,
-        updated_at: now,
-      },
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        client_id: true,
-        client_secret: true,
-        application_type: true,
-        is_public_client: true,
-        status: true,
-        created_at: true,
-        updated_at: true,
-        organization_id: true,
-      },
+    // Get default grant types for this application type
+    const availableGrantTypes =
+      DEFAULT_GRANT_TYPES[appType] || DEFAULT_GRANT_TYPES.web;
+
+    // If grant_types are provided, validate them against available types
+    let grantTypesToCreate = data.grant_types || availableGrantTypes;
+
+    // Validate that all requested grant types are valid for this app type
+    const invalidGrants = grantTypesToCreate.filter(
+      (gt) => !availableGrantTypes.includes(gt)
+    );
+
+    if (invalidGrants.length > 0) {
+      throw new Error(
+        `Invalid grant types for ${appType} application: ${invalidGrants.join(
+          ", "
+        )}. Valid types: ${availableGrantTypes.join(", ")}`
+      );
+    }
+
+    // Create the application and grant types in a transaction
+    const result = await prisma.$transaction(async (tx) => {
+      // Create the application
+      const application = await tx.applications.create({
+        data: {
+          id: applicationId,
+          organization_id: organizationId,
+          name: data.name,
+          description: data.description,
+          client_id: clientId,
+          client_secret: clientSecret,
+          application_type: appType,
+          is_public_client: data.is_public_client || false,
+          status: "active",
+          created_at: now,
+          updated_at: now,
+        },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          client_id: true,
+          client_secret: true,
+          application_type: true,
+          is_public_client: true,
+          status: true,
+          created_at: true,
+          updated_at: true,
+          organization_id: true,
+        },
+      });
+
+      // Create grant type entries
+      const grantTypeEntries = await Promise.all(
+        grantTypesToCreate.map((grantType) =>
+          tx.application_grant_types.create({
+            data: {
+              id: randomUUID(),
+              application_id: applicationId,
+              grant_type: grantType,
+              created_at: now,
+            },
+          })
+        )
+      );
+
+      return { application, grantTypes: grantTypeEntries };
     });
 
-    return application;
+    return {
+      ...result.application,
+      grant_types: result.grantTypes.map((gt) => gt.grant_type),
+    };
   } catch (error) {
     console.error("Error creating application:", error);
-    if (error instanceof Error && error.message.includes("Unauthorized")) {
+    if (
+      error instanceof Error &&
+      (error.message.includes("Unauthorized") ||
+        error.message.includes("Invalid grant types"))
+    ) {
       throw error;
     }
     throw new Error("Failed to create application");
