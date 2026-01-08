@@ -58,3 +58,100 @@ export const getOrganizationApplications = async (
     });
   }
 };
+
+/**
+ * Create a new application in an organization
+ * @route POST /api/organizations/:organizationId/applications
+ * @access Protected (Owner/Admin/Developer only)
+ */
+export const createApplication = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user?.sub;
+
+    if (!userId) {
+      return res.status(401).json({
+        error: "Unauthorized",
+        message: "User ID not found in token",
+      });
+    }
+
+    const { organizationId } = req.params;
+    const { name, description, application_type, is_public_client } = req.body;
+
+    // Validate organization ID
+    if (!organizationId) {
+      return res.status(400).json({
+        error: "Bad Request",
+        message: "Organization ID is required",
+      });
+    }
+
+    // Validate required fields
+    if (!name || typeof name !== "string" || name.trim().length === 0) {
+      return res.status(400).json({
+        error: "Bad Request",
+        message: "Application name is required and must be a non-empty string",
+      });
+    }
+
+    if (name.length > 255) {
+      return res.status(400).json({
+        error: "Bad Request",
+        message: "Application name must not exceed 255 characters",
+      });
+    }
+
+    // Validate application_type if provided
+    if (application_type !== undefined) {
+      const validTypes = ["web", "spa", "native", "m2m"];
+      if (!validTypes.includes(application_type)) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: `Application type must be one of: ${validTypes.join(", ")}`,
+        });
+      }
+    }
+
+    // Validate is_public_client if provided
+    if (
+      is_public_client !== undefined &&
+      typeof is_public_client !== "boolean"
+    ) {
+      return res.status(400).json({
+        error: "Bad Request",
+        message: "is_public_client must be a boolean value",
+      });
+    }
+
+    const application = await appService.createApplication(
+      organizationId,
+      userId,
+      {
+        name: name.trim(),
+        description: description?.trim(),
+        application_type,
+        is_public_client,
+      }
+    );
+
+    return res.status(201).json({
+      success: true,
+      data: application,
+      message: "Application created successfully",
+    });
+  } catch (error) {
+    console.error("Error in createApplication controller:", error);
+
+    if (error instanceof Error && error.message.includes("Unauthorized")) {
+      return res.status(403).json({
+        error: "Forbidden",
+        message: error.message,
+      });
+    }
+
+    return res.status(500).json({
+      error: "Internal Server Error",
+      message: "Failed to create application",
+    });
+  }
+};

@@ -69,5 +69,10 @@ router.get(
   authenticateJWT,
   appController.getOrganizationApplications
 );
+router.post(
+  "/api/organizations/:organizationId/applications",
+  authenticateJWT,
+  appController.createApplication
+);
 
 export default router;
