@@ -87,15 +87,37 @@ export const getCurrentUser = async (req: Request, res: Response) => {
   }
 
   try {
-    // Decode the ID token to get user info (or call /userinfo endpoint)
+    // Decode the ID token to get user info
     const idToken = req.session.idToken;
 
-    // For now, just return that user is authenticated
-    // TODO: Decode JWT or call userinfo endpoint for full user details
+    if (!idToken) {
+      return res.status(401).json({ authenticated: false });
+    }
+
+    // Decode JWT (base64) to get user information
+    // ID token format: header.payload.signature
+    const parts = idToken.split(".");
+    if (parts.length !== 3 || !parts[1]) {
+      throw new Error("Invalid JWT format");
+    }
+
+    const payload: string = parts[1];
+    const decodedPayload = JSON.parse(
+      Buffer.from(payload, "base64").toString("utf-8")
+    );
+
+    // Extract user info from the token
+    const user = {
+      id: decodedPayload.sub,
+      email: decodedPayload.email,
+      name: decodedPayload.name,
+      picture: decodedPayload.picture,
+    };
+
     res.json({
       authenticated: true,
       accessToken: accessToken,
-      idToken: idToken,
+      user: user,
     });
   } catch (error) {
     console.error("Error getting user:", error);
