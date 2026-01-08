@@ -29,18 +29,6 @@ router.post("/auth/logout", dashboardAuthController.logout);
 
 // --- PROTECTED ROUTES (Dashboard) ---
 
-// Users
-router.get(
-  "/api/apps/:clientId/users",
-  authenticateJWT,
-  userController.listAppUsers
-);
-router.put(
-  "/api/users/:id/role",
-  authenticateJWT,
-  userController.updateUserRole
-);
-
 // Organizations
 router.get(
   "/api/organizations",
@@ -83,6 +71,13 @@ router.delete(
   "/api/organizations/:organizationId/applications/:applicationId",
   authenticateJWT,
   appController.deleteApplication
+);
+
+// Users by Application
+router.get(
+  "/api/organizations/:organizationId/applications/:applicationId/users",
+  authenticateJWT,
+  userController.getApplicationUsers
 );
 
 export default router;

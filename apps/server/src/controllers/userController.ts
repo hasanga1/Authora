@@ -1,55 +1,75 @@
-import { type Response } from 'express';
-import { prisma } from '../config/db';
-import type { AuthRequest } from '../middlewares/auth';
+import type { Response } from "express";
+import type { AuthRequest } from "../middlewares/auth";
+import * as userService from "../services/userService";
 
-export const listAppUsers = async (req: AuthRequest, res: Response) => {
-  const { clientId } = req.params;
-  const developerId = req.user?.sub; // The logged-in dashboard user
-
+/**
+ * Get all users for a specific application
+ * @route GET /api/organizations/:organizationId/applications/:applicationId/users
+ * @access Protected (Organization members only)
+ */
+export const getApplicationUsers = async (req: AuthRequest, res: Response) => {
   try {
-    const app = await prisma.application.findUnique({
-      where: { clientId }
-    });
+    const userId = req.user?.sub;
 
-    if (!app) {
-      return res.status(404).json({ error: "Application not found" });
+    if (!userId) {
+      return res.status(401).json({
+        error: "Unauthorized",
+        message: "User ID not found in token",
+      });
     }
 
-    if (app.ownerId !== developerId) {
-      return res.status(403).json({ error: "Forbidden: You do not own this application" });
+    const { organizationId, applicationId } = req.params;
+
+    // Validate parameters
+    if (!organizationId) {
+      return res.status(400).json({
+        error: "Bad Request",
+        message: "Organization ID is required",
+      });
     }
 
-    const users = await prisma.user.findMany({
-      where: { applicationId: app.id }, 
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        roles: true,
-        isVerified: true,
-        createdAt: true
-      },
-      orderBy: { createdAt: 'desc' }
-    });
+    if (!applicationId) {
+      return res.status(400).json({
+        error: "Bad Request",
+        message: "Application ID is required",
+      });
+    }
 
-    res.json(users);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Failed to fetch users" });
-  }
-};
+    const result = await userService.getApplicationUsers(
+      applicationId,
+      organizationId,
+      userId
+    );
 
-export const updateUserRole = async (req: AuthRequest, res: Response) => {
-  const { id } = req.params;
-  const { role } = req.body;
-  try {
-    const updatedUser = await prisma.user.update({
-      where: { id },
-      data: { roles: role }
+    return res.status(200).json({
+      success: true,
+      data: result.users,
+      count: result.users.length,
+      application: result.application,
+      userRole: result.userRole,
     });
-    res.json(updatedUser);
   } catch (error) {
-    res.status(500).json({ error: "Failed to update role" });
+    console.error("Error in getApplicationUsers controller:", error);
+
+    if (error instanceof Error) {
+      if (error.message.includes("Unauthorized")) {
+        return res.status(403).json({
+          error: "Forbidden",
+          message: error.message,
+        });
+      }
+
+      if (error.message.includes("not found")) {
+        return res.status(404).json({
+          error: "Not Found",
+          message: error.message,
+        });
+      }
+    }
+
+    return res.status(500).json({
+      error: "Internal Server Error",
+      message: "Failed to retrieve users",
+    });
   }
 };
