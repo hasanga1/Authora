@@ -5,6 +5,7 @@ import * as oauthController from "../controllers/oauthController";
 import * as dashboardAuthController from "../controllers/dashboardAuthController";
 import * as appController from "../controllers/appController";
 import * as userController from "../controllers/userController";
+import * as organizationController from "../controllers/organizationController";
 
 const router = express.Router();
 
@@ -43,6 +44,13 @@ router.put(
   "/api/users/:id/role",
   authenticateJWT,
   userController.updateUserRole
+);
+
+// Organizations
+router.get(
+  "/api/organizations",
+  authenticateJWT,
+  organizationController.getUserOrganizations
 );
 
 export default router;
