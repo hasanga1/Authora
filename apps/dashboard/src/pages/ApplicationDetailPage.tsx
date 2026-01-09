@@ -325,6 +325,34 @@ export const ApplicationDetailPage: React.FC = () => {
             margin: "0 auto",
           }}
         >
+          {/* Back Button */}
+          <button
+            onClick={() => navigate("/")}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.5rem",
+              padding: "0.5rem 0.75rem",
+              marginBottom: "1.5rem",
+              fontSize: "0.875rem",
+              fontWeight: 500,
+              border: "none",
+              borderRadius: borderRadius.md,
+              backgroundColor: "transparent",
+              color: colors.textSecondary,
+              cursor: "pointer",
+              transition: "color 0.2s",
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.color = colors.textPrimary;
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.color = colors.textSecondary;
+            }}
+          >
+            ← Back to Applications
+          </button>
+
           <Tabs tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} />
 
           {/* Overview Tab */}
