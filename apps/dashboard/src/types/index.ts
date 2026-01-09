@@ -3,20 +3,21 @@
 export interface Organization {
   id: string;
   name: string;
-  createdAt: string;
-  updatedAt: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Application {
   id: string;
   name: string;
-  clientId: string;
+  client_id: string;
   clientSecret?: string;
   redirectUris?: string[];
   config?: string;
   organizationId?: string;
-  createdAt?: string;
-  updatedAt?: string;
+  created_at?: string;
+  updated_at?: string;
+  application_type: 'web' | 'native' | 'spa' | 'machine';
 }
 
 export interface User {

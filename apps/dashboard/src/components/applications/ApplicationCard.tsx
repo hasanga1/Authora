@@ -3,23 +3,40 @@ import { type Application } from "../../types";
 import { colors, borderRadius, shadows } from "../../styles/theme";
 
 interface ApplicationCardProps {
-  app: Application;
-  onViewDetails: (app: Application) => void;
+  application: Application;
+  onClick?: (app: Application) => void;
 }
 
 export const ApplicationCard: React.FC<ApplicationCardProps> = ({
-  app,
-  onViewDetails,
+  application,
+  onClick,
 }) => {
   const [isHovered, setIsHovered] = React.useState(false);
-  const hasGoogleLogin = app.config?.includes("google") || false;
-  const hasFormLogin = app.config?.includes("form") || true;
+
+  // Application type icons mapping
+  const applicationTypeIcons: Record<string, string> = {
+    web: "🌐",
+    native: "📱",
+    spa: "⚡",
+    machine: "🤖",
+  };
+
+  const getApplicationTypeIcon = (type: string | undefined) => {
+    if (!type) return "🏷️";
+    return applicationTypeIcons[type.toLowerCase()] || "🏷️";
+  };
+
+  const handleClick = () => {
+    if (onClick) {
+      onClick(application);
+    }
+  };
 
   return (
     <div
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      onClick={() => onViewDetails(app)}
+      onClick={handleClick}
       style={{
         background: colors.surface,
         borderRadius: borderRadius.xl,
@@ -68,7 +85,7 @@ export const ApplicationCard: React.FC<ApplicationCardProps> = ({
               lineHeight: 1.3,
             }}
           >
-            {app.name}
+            {application.name}
           </h3>
         </div>
       </div>
@@ -99,11 +116,11 @@ export const ApplicationCard: React.FC<ApplicationCardProps> = ({
             border: `1px solid ${colors.borderLight}`,
           }}
         >
-          {app.clientId}
+          {application.client_id}
         </div>
       </div>
 
-      {/* Login Methods */}
+      {/* Application Type */}
       <div style={{ marginBottom: "1.5rem" }}>
         <div
           style={{
@@ -115,10 +132,10 @@ export const ApplicationCard: React.FC<ApplicationCardProps> = ({
             letterSpacing: "0.05em",
           }}
         >
-          Authentication
+          Application Type
         </div>
         <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-          {hasFormLogin && (
+          {application.application_type ? (
             <span
               style={{
                 background: "#D1FAE5",
@@ -132,29 +149,12 @@ export const ApplicationCard: React.FC<ApplicationCardProps> = ({
                 gap: "0.375rem",
               }}
             >
-              <span style={{ fontSize: "0.875rem" }}>📧</span>
-              Form Based
+              <span style={{ fontSize: "0.875rem" }}>
+                {getApplicationTypeIcon(application.application_type)}
+              </span>
+              {application.application_type}
             </span>
-          )}
-          {hasGoogleLogin && (
-            <span
-              style={{
-                background: "#DBEAFE",
-                color: "#1E40AF",
-                padding: "0.375rem 0.75rem",
-                borderRadius: borderRadius.md,
-                fontSize: "0.75rem",
-                fontWeight: 600,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "0.375rem",
-              }}
-            >
-              <span style={{ fontSize: "0.875rem" }}>🔵</span>
-              Google OAuth
-            </span>
-          )}
-          {!hasFormLogin && !hasGoogleLogin && (
+          ) : (
             <span
               style={{
                 background: colors.background,

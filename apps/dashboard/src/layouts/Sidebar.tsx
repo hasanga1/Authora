@@ -90,37 +90,6 @@ export const Sidebar: React.FC = () => {
               Console
             </div>
           </div>
-
-          <button
-            onClick={toggle}
-            type="button"
-            style={{
-              marginLeft: "auto",
-              height: "36px",
-              padding: "0 12px",
-              borderRadius: "9999px",
-              border: `1px solid ${colors.border}`,
-              background: colors.surfaceGlass,
-              color: colors.textPrimary,
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              fontSize: "0.8125rem",
-              fontWeight: 600,
-              backdropFilter: "blur(10px)",
-              transition: "all 0.2s",
-            }}
-            aria-label={
-              mode === "dark" ? "Switch to light mode" : "Switch to dark mode"
-            }
-            title={mode === "dark" ? "Light mode" : "Dark mode"}
-          >
-            <span style={{ fontSize: "0.95rem" }}>
-              {mode === "dark" ? "☀️" : "🌙"}
-            </span>
-            {mode === "dark" ? "Light" : "Dark"}
-          </button>
         </div>
 
         {/* Navigation Links - Placeholder for now */}
@@ -170,121 +139,156 @@ export const Sidebar: React.FC = () => {
       </div>
 
       {/* User Profile & Logout */}
-      <div
-        style={{
-          paddingTop: spacing.lg,
-          borderTop: `1px solid ${colors.borderLight}`,
-        }}
-      >
-        {user && (
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: spacing.md,
-              marginBottom: spacing.lg,
-            }}
-          >
-            <div
-              style={{
-                width: "40px",
-                height: "40px",
-                borderRadius: "50%",
-                background: user.picture
-                  ? `url(${user.picture}) center/cover`
-                  : `linear-gradient(135deg, ${colors.primary} 0%, ${colors.primaryLight} 100%)`,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "white",
-                fontWeight: 600,
-                fontSize: "1rem",
-                border: `2px solid ${colors.surface}`,
-                boxShadow: shadows.sm,
-              }}
-            >
-              {!user.picture &&
-                (user.name?.[0] || user.email?.[0] || "U").toUpperCase()}
-            </div>
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                overflow: "hidden",
-              }}
-            >
-              <span
-                style={{
-                  fontSize: "0.875rem",
-                  fontWeight: 600,
-                  color: colors.textPrimary,
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                {user.name || "User"}
-              </span>
-              <span
-                style={{
-                  fontSize: "0.75rem",
-                  color: colors.textSecondary,
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                {user.email}
-              </span>
-            </div>
-          </div>
-        )}
-
+      <div>
         <button
-          onClick={logout}
+          onClick={toggle}
+          type="button"
           style={{
             width: "100%",
-            background: "transparent",
-            color: colors.textSecondary,
+            height: "36px",
+            padding: "0 12px",
+            borderRadius: "9999px",
             border: `1px solid ${colors.border}`,
-            padding: `0.75rem 1rem`,
-            borderRadius: borderRadius.md,
+            background: colors.surfaceGlass,
+            color: colors.textPrimary,
             cursor: "pointer",
-            fontSize: "0.875rem",
-            fontWeight: 500,
-            transition: "all 0.2s",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            gap: "0.5rem",
+            gap: "8px",
+            fontSize: "0.8125rem",
+            fontWeight: 600,
+            backdropFilter: "blur(10px)",
+            transition: "all 0.2s",
+            marginBottom: spacing.lg,
           }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = "#FEF2F2";
-            e.currentTarget.style.borderColor = "#FCA5A5";
-            e.currentTarget.style.color = "#DC2626";
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = "transparent";
-            e.currentTarget.style.borderColor = colors.border;
-            e.currentTarget.style.color = colors.textSecondary;
+          aria-label={
+            mode === "dark" ? "Switch to light mode" : "Switch to dark mode"
+          }
+          title={mode === "dark" ? "Light mode" : "Dark mode"}
+        >
+          <span style={{ fontSize: "0.95rem" }}>
+            {mode === "dark" ? "☀️" : "🌙"}
+          </span>
+          {mode === "dark" ? "Light" : "Dark"}
+        </button>
+
+        <div
+          style={{
+            paddingTop: spacing.lg,
+            borderTop: `1px solid ${colors.borderLight}`,
           }}
         >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+          {user && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: spacing.md,
+                marginBottom: spacing.lg,
+              }}
+            >
+              <div
+                style={{
+                  width: "40px",
+                  height: "40px",
+                  borderRadius: "50%",
+                  background: user.picture
+                    ? `url(${user.picture}) center/cover`
+                    : `linear-gradient(135deg, ${colors.primary} 0%, ${colors.primaryLight} 100%)`,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: "white",
+                  fontWeight: 600,
+                  fontSize: "1rem",
+                  border: `2px solid ${colors.surface}`,
+                  boxShadow: shadows.sm,
+                }}
+              >
+                {!user.picture &&
+                  (user.name?.[0] || user.email?.[0] || "U").toUpperCase()}
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  overflow: "hidden",
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: "0.875rem",
+                    fontWeight: 600,
+                    color: colors.textPrimary,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {user.name || "User"}
+                </span>
+                <span
+                  style={{
+                    fontSize: "0.75rem",
+                    color: colors.textSecondary,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {user.email}
+                </span>
+              </div>
+            </div>
+          )}
+
+          <button
+            onClick={logout}
+            style={{
+              width: "100%",
+              background: "transparent",
+              color: colors.textSecondary,
+              border: `1px solid ${colors.border}`,
+              padding: `0.75rem 1rem`,
+              borderRadius: borderRadius.md,
+              cursor: "pointer",
+              fontSize: "0.875rem",
+              fontWeight: 500,
+              transition: "all 0.2s",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "0.5rem",
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = "#FEF2F2";
+              e.currentTarget.style.borderColor = "#FCA5A5";
+              e.currentTarget.style.color = "#DC2626";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = "transparent";
+              e.currentTarget.style.borderColor = colors.border;
+              e.currentTarget.style.color = colors.textSecondary;
+            }}
           >
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-            <polyline points="16 17 21 12 16 7"></polyline>
-            <line x1="21" y1="12" x2="9" y2="12"></line>
-          </svg>
-          Sign Out
-        </button>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
+            Sign Out
+          </button>
+        </div>
       </div>
     </aside>
   );

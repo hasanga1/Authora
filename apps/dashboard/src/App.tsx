@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth-sdk/AuthContext";
 import { SignInPage } from "./pages/SignInPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { ApplicationDetailPage } from "./pages/ApplicationDetailPage";
 import { colors } from "./styles/theme";
 import { ThemeProvider } from "./styles/ThemeProvider";
 
@@ -81,6 +82,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <DashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/:appName"
+              element={
+                <ProtectedRoute>
+                  <ApplicationDetailPage />
                 </ProtectedRoute>
               }
             />

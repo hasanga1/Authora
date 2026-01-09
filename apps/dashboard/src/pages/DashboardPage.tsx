@@ -1,17 +1,18 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useAuth } from "../auth-sdk/AuthContext";
 import type { Organization, Application } from "../types";
 import { colors } from "../styles/theme";
-import { OrganizationSelector } from "../components/dashboard/OrganizationSelector";
-import { ApplicationSelector } from "../components/dashboard/ApplicationSelector";
 import { Sidebar } from "../layouts/Sidebar";
+import { Header } from "../layouts/Header";
 import { OrganizationDetails } from "../components/dashboard/OrganizationDetails";
-import { ApplicationCard } from "../components/dashboard/ApplicationCard";
+import { ApplicationCard } from "../components/applications/ApplicationCard";
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
 export const DashboardPage: React.FC = () => {
+  const navigate = useNavigate();
   const { accessToken } = useAuth();
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [selectedOrganization, setSelectedOrganization] =
@@ -97,6 +98,16 @@ export const DashboardPage: React.FC = () => {
     alert("Create Application functionality will be implemented later");
   };
 
+  const handleApplicationClick = (app: Application) => {
+    setSelectedApplication(app);
+    navigate(`/${encodeURIComponent(app.name)}`);
+  };
+
+  const handleApplicationSelect = (app: Application) => {
+    setSelectedApplication(app);
+    navigate(`/${encodeURIComponent(app.name)}`);
+  };
+
   if (isLoadingOrgs) {
     return (
       <div
@@ -127,80 +138,18 @@ export const DashboardPage: React.FC = () => {
         }}
       >
         {/* Header */}
-        <header
-          style={{
-            position: "sticky",
-            top: 0,
-            zIndex: 40,
-            padding: "1.5rem 2.5rem",
-            background: colors.surfaceGlassStrong,
-            backdropFilter: "blur(12px)",
-            borderBottom: `1px solid ${colors.borderLight}`,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "2rem",
-          }}
-        >
-          <div>
-            <h1
-              style={{
-                margin: 0,
-                fontSize: "1.5rem",
-                fontWeight: 700,
-                color: colors.textPrimary,
-              }}
-            >
-              Overview
-            </h1>
-            <p
-              style={{
-                margin: "4px 0 0 0",
-                color: colors.textSecondary,
-                fontSize: "0.875rem",
-              }}
-            >
-              Welcome back to your console
-            </p>
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "16px",
-              background: colors.surfaceGlass,
-              padding: "0.5rem",
-              borderRadius: "1rem",
-              border: `1px solid ${colors.border}`,
-              boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
-              backdropFilter: "blur(10px)",
-            }}
-          >
-            <OrganizationSelector
-              organizations={organizations}
-              selectedOrganization={selectedOrganization}
-              onSelectOrganization={setSelectedOrganization}
-              onCreateOrganization={handleCreateOrganization}
-            />
-
-            <div
-              style={{
-                width: "1px",
-                height: "24px",
-                background: colors.borderLight,
-              }}
-            />
-
-            <ApplicationSelector
-              applications={applications}
-              selectedApplication={selectedApplication}
-              onSelectApplication={setSelectedApplication}
-              onCreateApplication={handleCreateApplication}
-              disabled={!selectedOrganization}
-            />
-          </div>
-        </header>
+        <Header
+          title="Overview"
+          subtitle="Welcome back to your console"
+          organizations={organizations}
+          selectedOrganization={selectedOrganization}
+          applications={applications}
+          selectedApplication={selectedApplication}
+          onSelectOrganization={setSelectedOrganization}
+          onSelectApplication={handleApplicationSelect}
+          onCreateOrganization={handleCreateOrganization}
+          onCreateApplication={handleCreateApplication}
+        />
 
         {/* Main Content */}
         <main
@@ -355,7 +304,11 @@ export const DashboardPage: React.FC = () => {
                         }}
                       >
                         {applications.map((app) => (
-                          <ApplicationCard key={app.id} application={app} />
+                          <ApplicationCard
+                            key={app.id}
+                            application={app}
+                            onClick={handleApplicationClick}
+                          />
                         ))}
                       </div>
                     )}
