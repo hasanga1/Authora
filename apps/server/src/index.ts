@@ -8,6 +8,7 @@ import cors from "cors";
 import session from "express-session";
 import cookieParser from "cookie-parser";
 import apiRoutes from "./routes/api";
+import { prisma } from "./config/db";
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -28,12 +29,47 @@ app.use(
 );
 
 app.use(cookieParser());
+
+// Dynamic CORS configuration that checks allowed origins from database
 app.use(
   cors({
-    origin: "http://localhost:5000", // Dashboard frontend
+    origin: async (origin, callback) => {
+      // Allow requests with no origin (like mobile apps or Postman)
+      if (!origin) {
+        return callback(null, true);
+      }
+
+      try {
+        // Always allow dashboard
+        if (origin === "http://localhost:5000") {
+          return callback(null, true);
+        }
+
+        // Check if origin is in any application's allowed origins
+        const app = await prisma.applications.findFirst({
+          where: {
+            application_origins: {
+              some: {
+                origin: origin,
+              },
+            },
+          },
+        });
+
+        if (app) {
+          callback(null, true);
+        } else {
+          callback(new Error("Not allowed by CORS"));
+        }
+      } catch (error) {
+        console.error("CORS check error:", error);
+        callback(new Error("CORS check failed"));
+      }
+    },
     credentials: true, // Allow cookies
   })
 );
+
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 
