@@ -26,10 +26,16 @@ export const Button: React.FC<ButtonProps> = ({
     switch (variant) {
       case "primary":
         return {
-          background:
-            isHovered && !disabled ? colors.primaryHover : colors.primary,
+          background: disabled
+            ? colors.primary
+            : `linear-gradient(135deg, ${colors.primary} 0%, ${colors.primaryHover} 100%)`,
           color: colors.surface,
           border: "none",
+          boxShadow:
+            isHovered && !disabled
+              ? "0 10px 15px -3px rgba(20, 184, 166, 0.4), 0 4px 6px -4px rgba(20, 184, 166, 0.2)"
+              : "0 4px 6px -1px rgba(20, 184, 166, 0.2), 0 2px 4px -2px rgba(20, 184, 166, 0.1)",
+          transform: isHovered && !disabled ? "translateY(-1px)" : "none",
         };
       case "secondary":
         return {

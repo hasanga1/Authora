@@ -22,16 +22,19 @@ export const Card: React.FC<CardProps> = ({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       style={{
-        background: colors.surface,
-        border: `1px solid ${colors.border}`,
-        borderRadius: borderRadius.lg,
+        background: colors.surfaceGlass,
+        backdropFilter: "blur(12px)",
+        border: `1px solid ${colors.surfaceGlassBorder}`,
+        borderRadius: "1rem", // Using larger radius for modern look
         padding: "1.5rem",
         cursor: onClick || hoverable ? "pointer" : "default",
-        transition: "all 0.2s",
+        transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
         boxShadow:
-          isHovered && (onClick || hoverable) ? shadows.md : shadows.sm,
+          isHovered && (onClick || hoverable)
+            ? `${shadows.lg}, 0 0 0 1px rgba(20, 184, 166, 0.22)`
+            : shadows.sm,
         transform:
-          isHovered && (onClick || hoverable) ? "translateY(-2px)" : "none",
+          isHovered && (onClick || hoverable) ? "translateY(-4px)" : "none",
         ...style,
       }}
     >

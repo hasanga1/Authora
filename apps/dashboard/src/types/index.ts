@@ -1,5 +1,12 @@
 // Type definitions for the dashboard
 
+export interface Organization {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Application {
   id: string;
   name: string;
@@ -7,6 +14,7 @@ export interface Application {
   clientSecret?: string;
   redirectUris?: string[];
   config?: string;
+  organizationId?: string;
   createdAt?: string;
   updatedAt?: string;
 }

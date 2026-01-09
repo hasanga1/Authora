@@ -28,7 +28,7 @@ export const ApplicationCard: React.FC<ApplicationCardProps> = ({
         transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
         boxShadow: isHovered ? shadows.lg : shadows.md,
         transform: isHovered ? "translateY(-4px)" : "translateY(0)",
-        border: `1px solid ${isHovered ? colors.primary : colors.borderLight}`,
+        border: `1px solid ${colors.primary}`,
         display: "flex",
         flexDirection: "column",
         height: "100%",

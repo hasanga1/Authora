@@ -1,24 +1,29 @@
 // Design system / theme constants
 
 export const colors = {
-  primary: "#14b8a6", // Teal 500 - brighter, more vibrant
-  primaryHover: "#0d9488", // Teal 600
-  primaryLight: "#5eead4", // Teal 300
-  secondary: "#64748B",
-  success: "#10B981",
-  danger: "#EF4444",
-  warning: "#F59E0B",
+  primary: "var(--color-primary)",
+  primaryHover: "var(--color-primary-hover)",
+  primaryLight: "var(--color-primary-light)",
+  secondary: "var(--color-secondary)",
+  success: "var(--color-success)",
+  danger: "var(--color-danger)",
+  warning: "var(--color-warning)",
 
-  background: "#f0fdfa", // Teal 50 - very light teal background
-  surface: "#FFFFFF",
-  surfaceHover: "#f9fafb",
-  border: "#d1d5db", // Gray 300 - subtle borders
-  borderLight: "#e5e7eb", // Gray 200
+  background: "var(--color-background)",
+  surface: "var(--color-surface)",
+  surfaceHover: "var(--color-surface-hover)",
+  border: "var(--color-border)",
+  borderLight: "var(--color-border-light)",
 
-  textPrimary: "#111827", // Gray 900
-  textSecondary: "#6b7280", // Gray 500
-  textTertiary: "#9ca3af", // Gray 400
-  textTeal: "#134e4a", // Dark teal for accents
+  textPrimary: "var(--color-text-primary)",
+  textSecondary: "var(--color-text-secondary)",
+  textTertiary: "var(--color-text-tertiary)",
+  textTeal: "var(--color-text-teal)",
+
+  // Glass / overlay surfaces (theme-aware)
+  surfaceGlass: "var(--color-surface-glass)",
+  surfaceGlassStrong: "var(--color-surface-glass-strong)",
+  surfaceGlassBorder: "var(--color-surface-glass-border)",
 };
 
 export const spacing = {
