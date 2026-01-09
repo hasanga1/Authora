@@ -84,6 +84,7 @@ export const createApplication = async (req: AuthRequest, res: Response) => {
       grant_types,
       redirect_uris,
       allowed_origins,
+      identity_providers,
     } = req.body;
 
     // Validate organization ID
@@ -216,6 +217,29 @@ export const createApplication = async (req: AuthRequest, res: Response) => {
       }
     }
 
+    // Validate identity_providers if provided
+    if (identity_providers !== undefined) {
+      if (!Array.isArray(identity_providers)) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: "identity_providers must be an array",
+        });
+      }
+
+      // Validate each provider code is a non-empty string
+      for (const providerCode of identity_providers) {
+        if (
+          typeof providerCode !== "string" ||
+          providerCode.trim().length === 0
+        ) {
+          return res.status(400).json({
+            error: "Bad Request",
+            message: "Each identity provider code must be a non-empty string",
+          });
+        }
+      }
+    }
+
     const application = await appService.createApplication(
       organizationId,
       userId,
@@ -227,6 +251,7 @@ export const createApplication = async (req: AuthRequest, res: Response) => {
         grant_types,
         redirect_uris,
         allowed_origins,
+        identity_providers,
       }
     );
 
@@ -245,6 +270,16 @@ export const createApplication = async (req: AuthRequest, res: Response) => {
     ) {
       return res.status(403).json({
         error: "Forbidden",
+        message: error.message,
+      });
+    }
+
+    if (
+      error instanceof Error &&
+      error.message.includes("Invalid identity provider")
+    ) {
+      return res.status(400).json({
+        error: "Bad Request",
         message: error.message,
       });
     }
@@ -345,8 +380,14 @@ export const updateApplication = async (req: AuthRequest, res: Response) => {
     }
 
     const { organizationId, applicationId } = req.params;
-    const { name, description, redirect_uris, allowed_origins, grant_types } =
-      req.body;
+    const {
+      name,
+      description,
+      redirect_uris,
+      allowed_origins,
+      grant_types,
+      identity_providers,
+    } = req.body;
 
     // Validate parameters
     if (!organizationId) {
@@ -369,7 +410,8 @@ export const updateApplication = async (req: AuthRequest, res: Response) => {
       description === undefined &&
       redirect_uris === undefined &&
       allowed_origins === undefined &&
-      grant_types === undefined
+      grant_types === undefined &&
+      identity_providers === undefined
     ) {
       return res.status(400).json({
         error: "Bad Request",
@@ -479,6 +521,29 @@ export const updateApplication = async (req: AuthRequest, res: Response) => {
       }
     }
 
+    // Validate identity_providers if provided
+    if (identity_providers !== undefined) {
+      if (!Array.isArray(identity_providers)) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: "identity_providers must be an array",
+        });
+      }
+
+      // Validate each provider code is a non-empty string
+      for (const providerCode of identity_providers) {
+        if (
+          typeof providerCode !== "string" ||
+          providerCode.trim().length === 0
+        ) {
+          return res.status(400).json({
+            error: "Bad Request",
+            message: "Each identity provider code must be a non-empty string",
+          });
+        }
+      }
+    }
+
     const updates: any = {};
     if (name !== undefined) updates.name = name.trim();
     if (description !== undefined) updates.description = description?.trim();
@@ -486,6 +551,8 @@ export const updateApplication = async (req: AuthRequest, res: Response) => {
     if (allowed_origins !== undefined)
       updates.allowed_origins = allowed_origins;
     if (grant_types !== undefined) updates.grant_types = grant_types;
+    if (identity_providers !== undefined)
+      updates.identity_providers = identity_providers;
 
     const application = await appService.updateApplication(
       applicationId,
@@ -518,6 +585,13 @@ export const updateApplication = async (req: AuthRequest, res: Response) => {
       }
 
       if (error.message.includes("Invalid grant types")) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: error.message,
+        });
+      }
+
+      if (error.message.includes("Invalid identity provider")) {
         return res.status(400).json({
           error: "Bad Request",
           message: error.message,

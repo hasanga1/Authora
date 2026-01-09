@@ -52,14 +52,46 @@ export const getOrganizationApplications = async (
         created_at: true,
         updated_at: true,
         organization_id: true,
+        identity_providers: {
+          include: {
+            identity_provider_types: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                category: true,
+                icon_url: true,
+                oauth_version: true,
+              },
+            },
+          },
+          orderBy: {
+            display_order: "asc",
+          },
+        },
       },
       orderBy: {
         created_at: "desc",
       },
     });
 
+    // Transform the response to include identity providers in a cleaner format
+    const transformedApplications = applications.map((app) => ({
+      ...app,
+      identity_providers: app.identity_providers.map((idp) => ({
+        id: idp.id,
+        code: idp.identity_provider_types.code,
+        name: idp.identity_provider_types.name,
+        category: idp.identity_provider_types.category,
+        icon_url: idp.identity_provider_types.icon_url,
+        oauth_version: idp.identity_provider_types.oauth_version,
+        is_enabled: idp.is_enabled,
+        display_order: idp.display_order,
+      })),
+    }));
+
     return {
-      applications,
+      applications: transformedApplications,
       userRole: membership.role,
     };
   } catch (error) {
@@ -89,6 +121,7 @@ export const createApplication = async (
     grant_types?: string[];
     redirect_uris?: string[];
     allowed_origins?: string[];
+    identity_providers?: string[];
   }
 ) => {
   try {
@@ -219,11 +252,69 @@ export const createApplication = async (
         );
       }
 
+      // Create identity provider entries if provided
+      let identityProviderEntries: any[] = [];
+      if (data.identity_providers && data.identity_providers.length > 0) {
+        // Validate that all provider codes exist and are active
+        const providerTypes = await tx.identity_provider_types.findMany({
+          where: {
+            code: {
+              in: data.identity_providers,
+            },
+            is_active: true,
+          },
+        });
+
+        // Check if all requested providers were found
+        const foundCodes = providerTypes.map((pt) => pt.code);
+        const invalidCodes = data.identity_providers.filter(
+          (code) => !foundCodes.includes(code)
+        );
+
+        if (invalidCodes.length > 0) {
+          throw new Error(
+            `Invalid identity provider codes: ${invalidCodes.join(
+              ", "
+            )}. Please ensure the provider codes are correct and active.`
+          );
+        }
+
+        // Create identity provider entries
+        identityProviderEntries = await Promise.all(
+          providerTypes.map((providerType, index) =>
+            tx.identity_providers.create({
+              data: {
+                id: randomUUID(),
+                application_id: applicationId,
+                provider_type_id: providerType.id,
+                is_enabled: true,
+                display_order: index,
+                created_at: now,
+                updated_at: now,
+              },
+              include: {
+                identity_provider_types: {
+                  select: {
+                    id: true,
+                    code: true,
+                    name: true,
+                    category: true,
+                    icon_url: true,
+                    oauth_version: true,
+                  },
+                },
+              },
+            })
+          )
+        );
+      }
+
       return {
         application,
         grantTypes: grantTypeEntries,
         redirectUris: redirectUriEntries,
         origins: originEntries,
+        identityProviders: identityProviderEntries,
       };
     });
 
@@ -232,13 +323,24 @@ export const createApplication = async (
       grant_types: result.grantTypes.map((gt) => gt.grant_type),
       redirect_uris: result.redirectUris.map((ru) => ru.uri),
       allowed_origins: result.origins.map((o) => o.origin),
+      identity_providers: result.identityProviders.map((entry) => ({
+        id: entry.id,
+        code: entry.identity_provider_types.code,
+        name: entry.identity_provider_types.name,
+        category: entry.identity_provider_types.category,
+        icon_url: entry.identity_provider_types.icon_url,
+        oauth_version: entry.identity_provider_types.oauth_version,
+        is_enabled: entry.is_enabled,
+        display_order: entry.display_order,
+      })),
     };
   } catch (error) {
     console.error("Error creating application:", error);
     if (
       error instanceof Error &&
       (error.message.includes("Unauthorized") ||
-        error.message.includes("Invalid grant types"))
+        error.message.includes("Invalid grant types") ||
+        error.message.includes("Invalid identity provider"))
     ) {
       throw error;
     }
@@ -332,6 +434,7 @@ export const updateApplication = async (
     redirect_uris?: string[];
     allowed_origins?: string[];
     grant_types?: string[];
+    identity_providers?: string[];
   }
 ) => {
   try {
@@ -522,11 +625,118 @@ export const updateApplication = async (
         origins = existingOrigins.map((o) => o.origin);
       }
 
+      // Update identity providers if provided
+      let identityProviders: any[] = [];
+      if (updates.identity_providers !== undefined) {
+        // Validate that all provider codes exist and are active
+        const providerTypes = await tx.identity_provider_types.findMany({
+          where: {
+            code: {
+              in: updates.identity_providers,
+            },
+            is_active: true,
+          },
+        });
+
+        // Check if all requested providers were found
+        const foundCodes = providerTypes.map((pt) => pt.code);
+        const invalidCodes = updates.identity_providers.filter(
+          (code) => !foundCodes.includes(code)
+        );
+
+        if (invalidCodes.length > 0) {
+          throw new Error(
+            `Invalid identity provider codes: ${invalidCodes.join(
+              ", "
+            )}. Please ensure the provider codes are correct and active.`
+          );
+        }
+
+        // Delete existing identity providers for this application
+        await tx.identity_providers.deleteMany({
+          where: {
+            application_id: applicationId,
+          },
+        });
+
+        // Create new identity providers
+        if (updates.identity_providers.length > 0) {
+          const providerEntries = await Promise.all(
+            providerTypes.map((providerType, index) =>
+              tx.identity_providers.create({
+                data: {
+                  id: randomUUID(),
+                  application_id: applicationId,
+                  provider_type_id: providerType.id,
+                  is_enabled: true,
+                  display_order: index,
+                  created_at: now,
+                  updated_at: now,
+                },
+                include: {
+                  identity_provider_types: {
+                    select: {
+                      id: true,
+                      code: true,
+                      name: true,
+                      category: true,
+                      icon_url: true,
+                      oauth_version: true,
+                    },
+                  },
+                },
+              })
+            )
+          );
+          identityProviders = providerEntries.map((entry) => ({
+            id: entry.id,
+            code: entry.identity_provider_types.code,
+            name: entry.identity_provider_types.name,
+            category: entry.identity_provider_types.category,
+            icon_url: entry.identity_provider_types.icon_url,
+            oauth_version: entry.identity_provider_types.oauth_version,
+            is_enabled: entry.is_enabled,
+            display_order: entry.display_order,
+          }));
+        }
+      } else {
+        // Fetch existing identity providers
+        const existingProviders = await tx.identity_providers.findMany({
+          where: { application_id: applicationId },
+          include: {
+            identity_provider_types: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                category: true,
+                icon_url: true,
+                oauth_version: true,
+              },
+            },
+          },
+          orderBy: {
+            display_order: "asc",
+          },
+        });
+        identityProviders = existingProviders.map((entry) => ({
+          id: entry.id,
+          code: entry.identity_provider_types.code,
+          name: entry.identity_provider_types.name,
+          category: entry.identity_provider_types.category,
+          icon_url: entry.identity_provider_types.icon_url,
+          oauth_version: entry.identity_provider_types.oauth_version,
+          is_enabled: entry.is_enabled,
+          display_order: entry.display_order,
+        }));
+      }
+
       return {
         application,
         grantTypes,
         redirectUris,
         origins,
+        identityProviders,
       };
     });
 
@@ -535,6 +745,7 @@ export const updateApplication = async (
       grant_types: result.grantTypes,
       redirect_uris: result.redirectUris,
       allowed_origins: result.origins,
+      identity_providers: result.identityProviders,
     };
   } catch (error) {
     console.error("Error updating application:", error);
@@ -542,7 +753,8 @@ export const updateApplication = async (
       error instanceof Error &&
       (error.message.includes("Unauthorized") ||
         error.message.includes("not found") ||
-        error.message.includes("Invalid grant types"))
+        error.message.includes("Invalid grant types") ||
+        error.message.includes("Invalid identity provider"))
     ) {
       throw error;
     }
