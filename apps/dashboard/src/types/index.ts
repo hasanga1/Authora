@@ -10,14 +10,16 @@ export interface Organization {
 export interface Application {
   id: string;
   name: string;
+  description?: string;
   client_id: string;
   clientSecret?: string;
-  redirectUris?: string[];
+  redirect_uris?: string[];
+  allowed_origins?: string[];
   config?: string;
   organizationId?: string;
   created_at?: string;
   updated_at?: string;
-  application_type: 'web' | 'native' | 'spa' | 'machine';
+  application_type: "web" | "native" | "spa" | "machine";
 }
 
 export interface User {
