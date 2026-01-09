@@ -6,6 +6,7 @@ import * as dashboardAuthController from "../controllers/dashboardAuthController
 import * as appController from "../controllers/appController";
 import * as userController from "../controllers/userController";
 import * as organizationController from "../controllers/organizationController";
+import * as identityProviderController from "../controllers/identityProviderController";
 
 const router = express.Router();
 
@@ -78,6 +79,13 @@ router.get(
   "/api/organizations/:organizationId/applications/:applicationId/users",
   authenticateSession,
   userController.getApplicationUsers
+);
+
+// Identity Providers (use authenticateSession for dashboard)
+router.get(
+  "/api/identity-providers",
+  authenticateSession,
+  identityProviderController.getAllIdentityProviders
 );
 
 export default router;
