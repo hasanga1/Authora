@@ -2,7 +2,12 @@ import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useAuth } from "../auth-sdk/AuthContext";
-import type { Application, Organization } from "../types";
+import type {
+  Application,
+  Organization,
+  IdentityProviderType,
+  AvailableIdentityProvider,
+} from "../types";
 import { colors, borderRadius } from "../styles/theme";
 import { Sidebar } from "../layouts/Sidebar";
 import { Header } from "../layouts/Header";
@@ -37,6 +42,11 @@ export const ApplicationDetailPage: React.FC = () => {
   const [hasChanges, setHasChanges] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [availableIdentityProviders, setAvailableIdentityProviders] = useState<
+    IdentityProviderType[]
+  >([]);
+  const [selectedProviderIds, setSelectedProviderIds] = useState<string[]>([]);
+  const [showProviderMenu, setShowProviderMenu] = useState(false);
 
   const tabs = [
     { id: "overview", label: "Overview", icon: "📋" },
@@ -66,8 +76,45 @@ export const ApplicationDetailPage: React.FC = () => {
       }
     };
 
+    const fetchAvailableIdentityProviders = async () => {
+      try {
+        const response = await axios.get(
+          `${backendUrl}/api/identity-providers`,
+          {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+            withCredentials: true,
+          }
+        );
+
+        const providers = response.data.data || [];
+        // Extract unique provider types
+        const uniqueProviderTypes = providers.reduce(
+          (
+            acc: IdentityProviderType[],
+            provider: AvailableIdentityProvider
+          ) => {
+            if (
+              !acc.find((p) => p.id === provider.identity_provider_types.id)
+            ) {
+              acc.push(provider.identity_provider_types);
+            }
+            return acc;
+          },
+          []
+        );
+        setAvailableIdentityProviders(
+          uniqueProviderTypes.filter((p) => p.is_active)
+        );
+      } catch (err) {
+        console.error("Failed to fetch identity providers:", err);
+      }
+    };
+
     if (accessToken) {
       fetchOrganizations();
+      fetchAvailableIdentityProviders();
     }
   }, [accessToken]);
 
@@ -105,6 +152,10 @@ export const ApplicationDetailPage: React.FC = () => {
           redirect_uris: foundApp.redirect_uris || [],
           allowed_origins: foundApp.allowed_origins || [],
         });
+        // Set selected identity provider IDs
+        setSelectedProviderIds(
+          foundApp.identity_providers?.map((p) => p.id) || []
+        );
         setError(null);
       } else {
         setError("Application not found");
@@ -121,6 +172,23 @@ export const ApplicationDetailPage: React.FC = () => {
   useEffect(() => {
     fetchApplications();
   }, [selectedOrganization, accessToken, appName]);
+
+  // Close provider menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (showProviderMenu) {
+        const target = event.target as HTMLElement;
+        if (!target.closest("[data-provider-menu]")) {
+          setShowProviderMenu(false);
+        }
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [showProviderMenu]);
 
   const handleOrganizationSelect = (org: Organization) => {
     setSelectedOrganization(org);
@@ -143,6 +211,9 @@ export const ApplicationDetailPage: React.FC = () => {
       redirect_uris: application.redirect_uris || [],
       allowed_origins: application.allowed_origins || [],
     });
+    setSelectedProviderIds(
+      application.identity_providers?.map((p) => p.id) || []
+    );
     setIsEditingName(false);
     setIsEditingDescription(false);
     setHasChanges(false);
@@ -193,6 +264,11 @@ export const ApplicationDetailPage: React.FC = () => {
         .filter((origin) => origin.length > 0);
       if (validOrigins.length > 0) {
         payload.allowed_origins = validOrigins;
+      }
+
+      // Add identity provider IDs to payload
+      if (selectedProviderIds.length > 0) {
+        payload.identity_provider_ids = selectedProviderIds;
       }
 
       await axios.put(
@@ -884,6 +960,319 @@ export const ApplicationDetailPage: React.FC = () => {
                     >
                       + Add Allowed Origin
                     </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Identity Providers Card */}
+              <div
+                style={{
+                  backgroundColor: colors.surface,
+                  border: `1px solid ${colors.border}`,
+                  borderRadius: borderRadius.xl,
+                  padding: "2rem",
+                }}
+              >
+                <h3
+                  style={{
+                    fontSize: "1.125rem",
+                    fontWeight: 600,
+                    color: colors.textPrimary,
+                    margin: "0 0 1.5rem 0",
+                  }}
+                >
+                  Identity Providers
+                </h3>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr",
+                    gap: "1.5rem",
+                  }}
+                >
+                  <div>
+                    <label
+                      style={{
+                        display: "block",
+                        fontSize: "0.6875rem",
+                        fontWeight: 600,
+                        color: colors.textTertiary,
+                        textTransform: "uppercase",
+                        letterSpacing: "0.05em",
+                        marginBottom: "0.5rem",
+                      }}
+                    >
+                      Enabled Providers
+                    </label>
+
+                    {/* Display enabled providers */}
+                    {selectedProviderIds.length > 0 ? (
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "0.5rem",
+                          marginBottom: "0.5rem",
+                        }}
+                      >
+                        {selectedProviderIds.map((providerId) => {
+                          // Find provider details from available providers or application providers
+                          const providerFromApp =
+                            application.identity_providers?.find(
+                              (p) => p.id === providerId
+                            );
+                          const providerFromAvailable =
+                            availableIdentityProviders.find(
+                              (p) => p.id === providerId
+                            );
+
+                          if (!providerFromApp && !providerFromAvailable)
+                            return null;
+
+                          const provider = providerFromApp || {
+                            id: providerFromAvailable!.id,
+                            code: providerFromAvailable!.code,
+                            name: providerFromAvailable!.name,
+                            category: providerFromAvailable!.category,
+                            icon_url: providerFromAvailable!.icon_url,
+                            oauth_version: providerFromAvailable!.oauth_version,
+                            is_enabled: true,
+                            display_order: 0,
+                          };
+
+                          return (
+                            <div
+                              key={provider.id}
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                padding: "0.75rem",
+                                backgroundColor: colors.background,
+                                border: `1px solid ${colors.border}`,
+                                borderRadius: borderRadius.md,
+                              }}
+                            >
+                              <div
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: "0.75rem",
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    padding: "0.25rem 0.5rem",
+                                    fontSize: "0.75rem",
+                                    fontWeight: 600,
+                                    backgroundColor: colors.primary,
+                                    color: "white",
+                                    borderRadius: borderRadius.sm,
+                                    textTransform: "uppercase",
+                                  }}
+                                >
+                                  {provider.code}
+                                </span>
+                                <span
+                                  style={{
+                                    fontSize: "0.875rem",
+                                    color: colors.textPrimary,
+                                    fontWeight: 500,
+                                  }}
+                                >
+                                  {provider.name}
+                                </span>
+                                <span
+                                  style={{
+                                    fontSize: "0.75rem",
+                                    color: colors.textTertiary,
+                                    textTransform: "capitalize",
+                                  }}
+                                >
+                                  {provider.category}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedProviderIds((prev) =>
+                                    prev.filter((id) => id !== provider.id)
+                                  );
+                                  setHasChanges(true);
+                                }}
+                                style={{
+                                  padding: "0.5rem 0.75rem",
+                                  border: `1px solid ${colors.border}`,
+                                  borderRadius: borderRadius.md,
+                                  backgroundColor: "transparent",
+                                  color: colors.textSecondary,
+                                  cursor: "pointer",
+                                  fontSize: "0.75rem",
+                                  fontWeight: 500,
+                                }}
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div
+                        style={{
+                          padding: "1rem",
+                          textAlign: "center",
+                          color: colors.textTertiary,
+                          fontSize: "0.875rem",
+                          marginBottom: "0.5rem",
+                        }}
+                      >
+                        No identity providers enabled
+                      </div>
+                    )}
+
+                    {/* Add provider button and dropdown */}
+                    <div style={{ position: "relative" }} data-provider-menu>
+                      <button
+                        type="button"
+                        onClick={() => setShowProviderMenu(!showProviderMenu)}
+                        style={{
+                          padding: "0.5rem 0.75rem",
+                          fontSize: "0.875rem",
+                          fontWeight: 500,
+                          border: `1px solid ${colors.primary}`,
+                          borderRadius: borderRadius.md,
+                          backgroundColor: "transparent",
+                          color: colors.primary,
+                          cursor: "pointer",
+                          width: "100%",
+                        }}
+                      >
+                        + Add Identity Provider
+                      </button>
+
+                      {/* Provider selection dropdown */}
+                      {showProviderMenu && (
+                        <div
+                          style={{
+                            position: "absolute",
+                            top: "calc(100% + 0.5rem)",
+                            left: 0,
+                            right: 0,
+                            backgroundColor: colors.surface,
+                            border: `1px solid ${colors.border}`,
+                            borderRadius: borderRadius.md,
+                            boxShadow:
+                              "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)",
+                            zIndex: 10,
+                            maxHeight: "300px",
+                            overflowY: "auto",
+                          }}
+                        >
+                          {availableIdentityProviders.length > 0 ? (
+                            availableIdentityProviders
+                              .filter(
+                                (provider) =>
+                                  !selectedProviderIds.includes(provider.id)
+                              )
+                              .map((provider) => (
+                                <button
+                                  key={provider.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedProviderIds((prev) => [
+                                      ...prev,
+                                      provider.id,
+                                    ]);
+                                    setShowProviderMenu(false);
+                                    setHasChanges(true);
+                                  }}
+                                  style={{
+                                    width: "100%",
+                                    padding: "0.75rem",
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: "0.75rem",
+                                    border: "none",
+                                    borderBottom: `1px solid ${colors.border}`,
+                                    backgroundColor: "transparent",
+                                    cursor: "pointer",
+                                    textAlign: "left",
+                                    transition: "background-color 0.2s",
+                                  }}
+                                  onMouseEnter={(e) => {
+                                    e.currentTarget.style.backgroundColor =
+                                      colors.surfaceHover;
+                                  }}
+                                  onMouseLeave={(e) => {
+                                    e.currentTarget.style.backgroundColor =
+                                      "transparent";
+                                  }}
+                                >
+                                  <span
+                                    style={{
+                                      padding: "0.25rem 0.5rem",
+                                      fontSize: "0.75rem",
+                                      fontWeight: 600,
+                                      backgroundColor: colors.primary,
+                                      color: "white",
+                                      borderRadius: borderRadius.sm,
+                                      textTransform: "uppercase",
+                                    }}
+                                  >
+                                    {provider.code}
+                                  </span>
+                                  <span
+                                    style={{
+                                      fontSize: "0.875rem",
+                                      color: colors.textPrimary,
+                                      fontWeight: 500,
+                                    }}
+                                  >
+                                    {provider.name}
+                                  </span>
+                                  <span
+                                    style={{
+                                      fontSize: "0.75rem",
+                                      color: colors.textTertiary,
+                                      textTransform: "capitalize",
+                                    }}
+                                  >
+                                    {provider.category}
+                                  </span>
+                                </button>
+                              ))
+                          ) : (
+                            <div
+                              style={{
+                                padding: "1rem",
+                                textAlign: "center",
+                                color: colors.textTertiary,
+                                fontSize: "0.875rem",
+                              }}
+                            >
+                              No providers available
+                            </div>
+                          )}
+                          {availableIdentityProviders.filter(
+                            (p) => !selectedProviderIds.includes(p.id)
+                          ).length === 0 &&
+                            availableIdentityProviders.length > 0 && (
+                              <div
+                                style={{
+                                  padding: "1rem",
+                                  textAlign: "center",
+                                  color: colors.textTertiary,
+                                  fontSize: "0.875rem",
+                                }}
+                              >
+                                All providers already added
+                              </div>
+                            )}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
