@@ -14,7 +14,7 @@ interface HeaderProps {
   onSelectOrganization: (org: Organization) => void;
   onSelectApplication: (app: Application) => void;
   onCreateOrganization?: () => void;
-  onCreateApplication?: () => void;
+  onApplicationCreated?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -27,7 +27,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSelectOrganization,
   onSelectApplication,
   onCreateOrganization,
-  onCreateApplication,
+  onApplicationCreated,
 }) => {
   return (
     <header
@@ -101,7 +101,8 @@ export const Header: React.FC<HeaderProps> = ({
           applications={applications}
           selectedApplication={selectedApplication}
           onSelectApplication={onSelectApplication}
-          onCreateApplication={onCreateApplication}
+          organizationId={selectedOrganization?.id}
+          onApplicationCreated={onApplicationCreated}
           disabled={!selectedOrganization}
         />
       </div>

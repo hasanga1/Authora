@@ -1,12 +1,14 @@
 import React, { useState, useMemo } from "react";
 import type { Application } from "../../types";
 import { colors } from "../../styles/theme";
+import { CreateApplicationButton } from "../applications/CreateApplicationButton";
 
 interface ApplicationSelectorProps {
   applications: Application[];
   selectedApplication: Application | null;
   onSelectApplication: (app: Application) => void;
-  onCreateApplication?: () => void;
+  organizationId?: string;
+  onApplicationCreated?: () => void;
   disabled?: boolean;
 }
 
@@ -14,7 +16,8 @@ export const ApplicationSelector: React.FC<ApplicationSelectorProps> = ({
   applications,
   selectedApplication,
   onSelectApplication,
-  onCreateApplication,
+  organizationId,
+  onApplicationCreated,
   disabled = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -55,21 +58,11 @@ export const ApplicationSelector: React.FC<ApplicationSelectorProps> = ({
 
   if (applications.length === 0) {
     return (
-      <button
-        onClick={onCreateApplication}
-        style={{
-          padding: "8px 16px",
-          backgroundColor: colors.primary,
-          color: "white",
-          border: "none",
-          borderRadius: "6px",
-          cursor: "pointer",
-          fontSize: "14px",
-          fontWeight: "500",
-        }}
-      >
-        + Create Application
-      </button>
+      <CreateApplicationButton
+        organizationId={organizationId}
+        onSuccess={onApplicationCreated}
+        size="sm"
+      />
     );
   }
 
@@ -184,32 +177,22 @@ export const ApplicationSelector: React.FC<ApplicationSelectorProps> = ({
             )}
           </div>
 
-          {onCreateApplication && (
+          {organizationId && (
             <div
               style={{
                 borderTop: `1px solid ${colors.border}`,
                 padding: "8px",
               }}
             >
-              <button
-                onClick={() => {
+              <CreateApplicationButton
+                organizationId={organizationId}
+                onSuccess={() => {
                   setIsOpen(false);
-                  onCreateApplication();
+                  onApplicationCreated?.();
                 }}
-                style={{
-                  width: "100%",
-                  padding: "8px",
-                  backgroundColor: colors.primary,
-                  color: "white",
-                  border: "none",
-                  borderRadius: "4px",
-                  cursor: "pointer",
-                  fontSize: "14px",
-                  fontWeight: "500",
-                }}
-              >
-                + Create Application
-              </button>
+                size="sm"
+                fullWidth
+              />
             </div>
           )}
         </div>

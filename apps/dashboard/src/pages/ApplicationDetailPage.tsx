@@ -167,7 +167,7 @@ export const ApplicationDetailPage: React.FC = () => {
           onSelectOrganization={handleOrganizationSelect}
           onSelectApplication={handleApplicationSelect}
           onCreateOrganization={handleCreateOrganization}
-          onCreateApplication={handleCreateApplication}
+          onApplicationCreated={fetchApplications}
         />
 
         {/* Main Content */}

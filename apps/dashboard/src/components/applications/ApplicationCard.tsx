@@ -1,6 +1,7 @@
 import React from "react";
 import { type Application } from "../../types";
 import { colors, borderRadius, shadows } from "../../styles/theme";
+import { getApplicationTypeIcon } from "../../constants/applicationTypes";
 
 interface ApplicationCardProps {
   application: Application;
@@ -12,19 +13,6 @@ export const ApplicationCard: React.FC<ApplicationCardProps> = ({
   onClick,
 }) => {
   const [isHovered, setIsHovered] = React.useState(false);
-
-  // Application type icons mapping
-  const applicationTypeIcons: Record<string, string> = {
-    web: "🌐",
-    native: "📱",
-    spa: "⚡",
-    machine: "🤖",
-  };
-
-  const getApplicationTypeIcon = (type: string | undefined) => {
-    if (!type) return "🏷️";
-    return applicationTypeIcons[type.toLowerCase()] || "🏷️";
-  };
 
   const handleClick = () => {
     if (onClick) {

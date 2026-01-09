@@ -8,6 +8,7 @@ import { Sidebar } from "../layouts/Sidebar";
 import { Header } from "../layouts/Header";
 import { OrganizationDetails } from "../components/dashboard/OrganizationDetails";
 import { ApplicationCard } from "../components/applications/ApplicationCard";
+import { CreateApplicationButton } from "../components/applications/CreateApplicationButton";
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
@@ -94,8 +95,32 @@ export const DashboardPage: React.FC = () => {
     alert("Create Organization functionality will be implemented later");
   };
 
-  const handleCreateApplication = () => {
-    alert("Create Application functionality will be implemented later");
+  const handleApplicationCreated = () => {
+    // Refresh the applications list
+    if (selectedOrganization) {
+      const fetchApplications = async () => {
+        try {
+          setIsLoadingApps(true);
+          const response = await axios.get(
+            `${backendUrl}/api/organizations/${selectedOrganization.id}/applications`,
+            {
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+              },
+              withCredentials: true,
+            }
+          );
+
+          setApplications(response.data.data || []);
+        } catch (err) {
+          console.error("Failed to fetch applications:", err);
+        } finally {
+          setIsLoadingApps(false);
+        }
+      };
+
+      fetchApplications();
+    }
   };
 
   const handleApplicationClick = (app: Application) => {
@@ -148,7 +173,7 @@ export const DashboardPage: React.FC = () => {
           onSelectOrganization={setSelectedOrganization}
           onSelectApplication={handleApplicationSelect}
           onCreateOrganization={handleCreateOrganization}
-          onCreateApplication={handleCreateApplication}
+          onApplicationCreated={handleApplicationCreated}
         />
 
         {/* Main Content */}
@@ -236,16 +261,30 @@ export const DashboardPage: React.FC = () => {
                   <OrganizationDetails organization={selectedOrganization} />
 
                   <div style={{ marginBottom: "16px" }}>
-                    <h3
+                    <div
                       style={{
-                        fontSize: "20px",
-                        fontWeight: "600",
-                        color: colors.textPrimary,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
                         marginBottom: "16px",
                       }}
                     >
-                      Applications
-                    </h3>
+                      <h3
+                        style={{
+                          fontSize: "20px",
+                          fontWeight: "600",
+                          color: colors.textPrimary,
+                          margin: 0,
+                        }}
+                      >
+                        Applications
+                      </h3>
+                      <CreateApplicationButton
+                        organizationId={selectedOrganization.id}
+                        onSuccess={handleApplicationCreated}
+                        size="sm"
+                      />
+                    </div>
 
                     {isLoadingApps ? (
                       <div
@@ -278,21 +317,10 @@ export const DashboardPage: React.FC = () => {
                           No applications yet. Create your first application to
                           get started.
                         </p>
-                        <button
-                          onClick={handleCreateApplication}
-                          style={{
-                            padding: "10px 24px",
-                            backgroundColor: colors.primary,
-                            color: "white",
-                            border: "none",
-                            borderRadius: "6px",
-                            cursor: "pointer",
-                            fontSize: "14px",
-                            fontWeight: "500",
-                          }}
-                        >
-                          Create Application
-                        </button>
+                        <CreateApplicationButton
+                          organizationId={selectedOrganization.id}
+                          onSuccess={handleApplicationCreated}
+                        />
                       </div>
                     ) : (
                       <div
