@@ -10,6 +10,8 @@ import { colors } from "../styles/theme";
 export const SignInPage: React.FC = () => {
   const { login, isAuthenticated, isLoading, error } = useAuth();
 
+  console.log("SignInPage render:", { isAuthenticated, isLoading, error });
+
   // Redirect to dashboard if already authenticated
   useEffect(() => {
     if (isAuthenticated) {
