@@ -389,6 +389,10 @@ export const updateApplication = async (req: AuthRequest, res: Response) => {
       identity_providers,
     } = req.body;
 
+    console.log("Update application request body:", req.body);
+    console.log("redirect_uris:", redirect_uris);
+    console.log("allowed_origins:", allowed_origins);
+
     // Validate parameters
     if (!organizationId) {
       return res.status(400).json({
@@ -553,6 +557,11 @@ export const updateApplication = async (req: AuthRequest, res: Response) => {
     if (grant_types !== undefined) updates.grant_types = grant_types;
     if (identity_providers !== undefined)
       updates.identity_providers = identity_providers;
+
+    console.log(
+      "Updates object being sent to service:",
+      JSON.stringify(updates, null, 2)
+    );
 
     const application = await appService.updateApplication(
       applicationId,

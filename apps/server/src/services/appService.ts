@@ -52,6 +52,21 @@ export const getOrganizationApplications = async (
         created_at: true,
         updated_at: true,
         organization_id: true,
+        application_grant_types: {
+          select: {
+            grant_type: true,
+          },
+        },
+        application_redirect_uris: {
+          select: {
+            uri: true,
+          },
+        },
+        application_origins: {
+          select: {
+            origin: true,
+          },
+        },
         identity_providers: {
           include: {
             identity_provider_types: {
@@ -76,19 +91,32 @@ export const getOrganizationApplications = async (
     });
 
     // Transform the response to include identity providers in a cleaner format
-    const transformedApplications = applications.map((app) => ({
-      ...app,
-      identity_providers: app.identity_providers.map((idp) => ({
-        id: idp.id,
-        code: idp.identity_provider_types.code,
-        name: idp.identity_provider_types.name,
-        category: idp.identity_provider_types.category,
-        icon_url: idp.identity_provider_types.icon_url,
-        oauth_version: idp.identity_provider_types.oauth_version,
-        is_enabled: idp.is_enabled,
-        display_order: idp.display_order,
-      })),
-    }));
+    const transformedApplications = applications.map((app) => {
+      const {
+        application_grant_types,
+        application_redirect_uris,
+        application_origins,
+        identity_providers,
+        ...appData
+      } = app;
+
+      return {
+        ...appData,
+        grant_types: application_grant_types.map((gt) => gt.grant_type),
+        redirect_uris: application_redirect_uris.map((ru) => ru.uri),
+        allowed_origins: application_origins.map((o) => o.origin),
+        identity_providers: identity_providers.map((idp) => ({
+          id: idp.id,
+          code: idp.identity_provider_types.code,
+          name: idp.identity_provider_types.name,
+          category: idp.identity_provider_types.category,
+          icon_url: idp.identity_provider_types.icon_url,
+          oauth_version: idp.identity_provider_types.oauth_version,
+          is_enabled: idp.is_enabled,
+          display_order: idp.display_order,
+        })),
+      };
+    });
 
     return {
       applications: transformedApplications,
