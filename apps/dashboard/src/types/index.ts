@@ -53,6 +53,7 @@ export interface Application {
   clientSecret?: string;
   redirect_uris?: string[];
   allowed_origins?: string[];
+  grant_types?: string[];
   config?: string;
   organizationId?: string;
   created_at?: string;

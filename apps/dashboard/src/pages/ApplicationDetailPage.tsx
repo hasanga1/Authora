@@ -144,6 +144,10 @@ export const ApplicationDetailPage: React.FC = () => {
         (app: Application) => app.name === decodeURIComponent(appName || "")
       );
 
+      console.log("Found app data:", foundApp);
+      console.log("redirect_uris:", foundApp?.redirect_uris);
+      console.log("allowed_origins:", foundApp?.allowed_origins);
+
       if (foundApp) {
         setApplication(foundApp);
         setEditedData({
@@ -225,21 +229,6 @@ export const ApplicationDetailPage: React.FC = () => {
     setHasChanges(true);
   };
 
-  const handleEdit = () => {
-    setEditedData({
-      name: application?.name || "",
-      description: application?.description || "",
-      redirect_uris: application?.redirect_uris || [],
-      allowed_origins: application?.allowed_origins || [],
-    });
-    setIsEditing(true);
-  };
-
-  const handleCancelEdit = () => {
-    setIsEditing(false);
-    setError(null);
-  };
-
   const handleSave = async () => {
     if (!application || !selectedOrganization) return;
 
@@ -266,12 +255,23 @@ export const ApplicationDetailPage: React.FC = () => {
         payload.allowed_origins = validOrigins;
       }
 
-      // Add identity provider IDs to payload
-      if (selectedProviderIds.length > 0) {
-        payload.identity_provider_ids = selectedProviderIds;
+      // Map selected provider IDs to provider codes
+      const selectedProviderCodes = availableIdentityProviders
+        .filter((provider) => selectedProviderIds.includes(provider.id))
+        .map((provider) => provider.code);
+
+      if (selectedProviderCodes.length > 0) {
+        payload.identity_providers = selectedProviderCodes;
       }
 
-      await axios.put(
+      // Include grant_types from the application
+      if (application.grant_types && application.grant_types.length > 0) {
+        payload.grant_types = application.grant_types;
+      }
+
+      console.log("Saving application with payload:", payload);
+
+      const response = await axios.put(
         `${backendUrl}/api/organizations/${selectedOrganization.id}/applications/${application.id}`,
         payload,
         {
@@ -282,12 +282,18 @@ export const ApplicationDetailPage: React.FC = () => {
         }
       );
 
+      console.log("Save response:", response.data);
+
       // Refresh application data
       await fetchApplications();
-      setIsEditing(true);
     } catch (err: any) {
       console.error("Failed to update application:", err);
-      setError(err.response?.data?.message || "Failed to update application");
+      console.error("Error response:", err.response?.data);
+      setError(
+        err.response?.data?.message ||
+          err.response?.data?.error ||
+          "Failed to update application"
+      );
     } finally {
       setIsSaving(false);
       setHasChanges(false);
